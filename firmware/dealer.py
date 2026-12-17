@@ -1,0 +1,286 @@
+import os
+from deal_button import command
+
+CARD_GAP_MS = 350
+REVERSAL_GAP_MS = 60
+
+
+SEQUENTIAL, RETURN, SPREAD = 0, 2, 3
+
+
+def randbelow(size):
+    limit = 65536 - (65536 % size)
+    while True:
+        r = int.from_bytes(os.urandom(2), 'big')
+        if r < limit:
+            return r % size
+
+
+def spread_order(n, cards):
+    row = list(range(n))
+    for i in range(n-1, 0, -1):
+        j = randbelow(i+1)
+        row[i], row[j] = row[j], row[i]
+    plan = bytearray(n * cards)
+    change = 2 + randbelow(3)
+    for r in range(cards):
+        # A seat can move at most one place earlier, even across rounds.
+        if n >= 5 and r:
+            for j in range(n-1):
+                if randbelow(2):
+                    row[j], row[j+1] = row[j+1], row[j]
+        elif 3 <= n <= 4 and r == change:
+            j = randbelow(n-1)
+            row[j], row[j+1] = row[j+1], row[j]
+            change += 2 + randbelow(3)
+        for i in range(n):
+            plan[r*n+i] = row[i]
+    return plan
+
+
+def seat_order(seats, cards=1, mode=SEQUENTIAL):
+    n = len(seats)
+    if n == 1 or mode == SEQUENTIAL:
+        return tuple(range(n))
+    if mode == RETURN:
+        return tuple(range(n)) + tuple(range(n-1, -1, -1))
+    if mode == SPREAD:
+        return spread_order(n, cards)
+    raise ValueError('mode')
+
+
+def validate(c):
+    if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
+        raise ValueError('lead')
+    if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
+        raise ValueError('mode')
+    if not (1 <= len(c.SEATS) <= 10 and 1 <= c.CARDS_EACH <= 54
+            and isinstance(c.CARDS_EACH, int) and len(set(c.SEATS)) == len(c.SEATS)
+            and all(type(a) in (int,float) and 5 <= a <= 175 and int(a*2)==a*2 for a in c.SEATS)
+            ):
+        raise ValueError('seats / count')
+    offsets = [(v-c.SEATS[0]) % 180 for v in c.SEATS[1:]]
+    if offsets != sorted(offsets) and offsets != sorted(offsets, reverse=True):
+        raise ValueError('order')
+    if not (5 <= c.PARK <= 175 and int(c.PARK * 2) == c.PARK * 2):
+        raise ValueError('park')
+    if not (1 <= abs(c.SPEED) <= 100 and c.FEED_MS >= 20
+            and 1 <= c.BACK_SPEED <= 100 and 0 <= c.BACK_MS <= 1000):
+        raise ValueError('feed timing')
+    if not (type(c.TURN_DPS) is int and 10 <= c.TURN_DPS <= 360
+            and type(c.RETURN_DPS) is int and 10 <= c.RETURN_DPS <= 360
+            and all(type(t) is int and 0 <= t <= 3000 for t in
+                    (c.ACCEL_MS, c.DECEL_MS, c.SETTLE_MS))):
+        raise ValueError('turn')
+
+
+class Dealer:
+    def __init__(self, hw, cfg, diff):
+        validate(cfg)
+        self.io, self.cfg, self.diff = hw, cfg, diff
+        self.target = len(cfg.SEATS) * cfg.CARDS_EACH
+        self.count = 0
+        self.tallies = None
+        self.io.brake()
+        self.state = self.phase = 'idle'
+        self.pause_pending = False
+        self.probe = None
+        self.fixed_test = False
+        self.feed_elapsed = 0
+        self.position = cfg.PARK
+        self.moving = False
+        self.lead_ms = 0
+        self.aiming = False
+        self.stop_pending = False
+
+    def move(self, target, now, wrap=False):
+        # PG001 has no position feedback. Start at the last commanded angle.
+        self.origin, self.goal = self.position, target
+        distance = abs(target - self.position)
+        self.moving = distance > 0
+        self.lead_ms = 0
+        if not self.moving:
+            return
+        c = self.cfg
+        if not self.fixed_test and self.target > 1:
+            self.lead_ms = c.FEED_MS * c.LEAD_PCT // 100
+        rate = (c.RETURN_DPS if wrap else c.TURN_DPS) / 1000.0
+        up, down = c.ACCEL_MS, c.DECEL_MS
+        cruise = distance / rate - (up + down) / 2
+        if cruise < 0:
+            # Short travel: triangular profile with the same acceleration.
+            scale = (2 * distance / (rate * (up + down))) ** 0.5
+            rate, up, down, cruise = rate * scale, up * scale, down * scale, 0
+        self.rate = rate if target > self.position else -rate
+        self.up, self.down = up, down
+        self.duration = up + cruise + down
+        self.started = self.written = now
+
+    def advance(self, now):
+        if not self.moving:
+            return True
+        t = self.diff(now, self.started)
+        left = self.duration - t
+        if left <= 0.001:
+            self.position, self.moving = self.goal, False
+        elif self.diff(now, self.written) < 20:
+            return False
+        elif t < self.up:
+            self.position = self.origin + self.rate * t * t / (2 * self.up)
+        elif left < self.down:
+            self.position = self.goal - self.rate * left * left / (2 * self.down)
+        else:
+            self.position = self.origin + self.rate * (t - self.up / 2)
+        self.io.turn(self.position)
+        self.written = now
+        return not self.moving
+
+    def travel(self, angle, now, phase, wrap=False):
+        self.move(angle, now, wrap)
+        self.wait(phase, now, self.cfg.SETTLE_MS)
+
+    def wraps(self, index):
+        n = len(self.cfg.SEATS)
+        return self.cfg.DEAL_MODE == SEQUENTIAL and n > 1 and index > 0 and index % n == 0
+
+    def probe_once(self, cfg, now):
+        self.probe = 0
+        self.cfg = cfg
+        self.state = 'running'
+        self.pause_pending = False
+        self.feed(now)
+
+    def wait(self, phase, now, duration):
+        self.phase, self.since, self.delay = phase, now, duration
+
+    def event(self, event, now):
+        action = command(event, self.state, True)
+        if action == 'stop':
+            self.tallies = None
+            self.io.brake()
+            self.fixed_test = False
+            self.moving = self.pause_pending = False
+            self.aiming = False
+            self.stop_pending = False
+            self.probe = None
+            self.state = self.phase = 'idle'
+        elif action in ('start', 'resume'):
+            if action == 'start':
+                self.count = 0
+                self.order = seat_order(self.cfg.SEATS, self.cfg.CARDS_EACH, self.cfg.DEAL_MODE)
+                self.tallies = [0] * len(self.cfg.SEATS)
+            self.state = 'running'
+            self.pause_pending = False
+            self.wait('ready', now, 0)
+        elif action == 'pause':
+            if self.phase in ('ready', 'turn'):
+                self.moving = False
+                self.state = self.phase = 'paused'
+            elif self.phase != 'park':
+                self.pause_pending = True
+                # During early feed S1 is still aiming the current card.
+                if self.phase != 'feed' and not self.aiming and self.count + 1 < self.target:
+                    self.moving = False
+
+    def feed(self, now):
+        self.feed_elapsed = 0
+        self.io.drive(1, self.cfg.SPEED)
+        self.wait('feed', now, self.cfg.FEED_MS)
+
+    def next_position(self, now):
+        if self.probe is not None:
+            return
+        if self.fixed_test or self.stop_pending:
+            self.arrived = now
+            return
+        if self.count + 1 >= self.target:
+            self.move(self.cfg.PARK, now)
+        elif not self.pause_pending:
+            seat = self.order[(self.count + 1) % len(self.order)]
+            self.move(self.cfg.SEATS[seat], now, self.wraps(self.count + 1))
+        self.arrived = now
+
+    def tick(self, now):
+        if self.state != 'running':
+            return
+        p, c, io = self.phase, self.cfg, self.io
+        if p == 'align':
+            if self.advance(now):
+                self.aiming = False
+                self.next_position(now)
+                self.finish(now, self.since)
+            return
+        # M2 has its own deadline even while S1 is moving or settling.
+        if p in ('coast','reverse'):
+            done = self.diff(now, self.since) >= self.delay
+            if done:
+                if p == 'coast':
+                    io.drive(1, -c.BACK_SPEED if c.SPEED > 0 else c.BACK_SPEED)
+                    self.wait('reverse', now, c.BACK_MS)
+                else:
+                    io.brake()
+            if self.moving and self.advance(now):
+                if self.aiming:
+                    self.aiming = False
+                    self.next_position(now)
+                else:
+                    self.arrived = now
+            if done and p == 'reverse':
+                self.finish(now)
+            return
+        if p == 'feed':
+            self.feed_elapsed += self.diff(now, self.since)
+            self.since = now
+            if self.moving:
+                self.advance(now)
+            if self.feed_elapsed >= c.FEED_MS:
+                io.brake()
+                # Above 100% the current seat may still be ahead of S1.
+                self.aiming = self.moving
+                if not self.aiming:
+                    self.next_position(now)
+                if c.BACK_MS:
+                    self.wait('coast', now, REVERSAL_GAP_MS)
+                else:
+                    self.finish(now)
+            return
+        if self.moving:
+            if self.advance(now):
+                self.since = now
+            elif p != 'turn' or not self.lead_ms or self.duration - self.diff(now, self.started) > self.lead_ms:
+                return
+        # A real turn with overlap replaces the settle delay. Always respect card spacing.
+        if (p != 'turn' or not self.lead_ms) and self.diff(now, self.since) < self.delay:
+            return
+        if p == 'ready':
+            seat = self.order[self.count % len(self.order)]
+            self.travel(c.SEATS[seat], now, 'turn', self.wraps(self.count))
+        elif p == 'turn':
+            if self.count == 0 or self.diff(now, self.last_card) >= CARD_GAP_MS:
+                self.feed(now)
+        elif p == 'park':
+            self.state = self.phase = 'idle'
+
+    def finish(self, now, motor_done=None):
+        if self.aiming:
+            self.wait('align', now, 0)
+            return
+        if self.probe is not None:
+            self.probe = None
+            self.state = self.phase = 'idle'
+            return
+        self.tallies[self.order[self.count % len(self.order)]] += 1
+        self.count += 1
+        self.last_card = now if motor_done is None else motor_done
+        if self.count >= self.target:
+            self.pause_pending = False
+            if self.fixed_test:
+                self.fixed_test = False
+                self.travel(self.cfg.PARK, now, 'park')
+            else:
+                self.wait('park', self.arrived, self.cfg.SETTLE_MS)
+        elif self.pause_pending:
+            self.pause_pending = False
+            self.state = self.phase = 'paused'
+        else:
+            self.wait('turn', self.arrived, self.cfg.SETTLE_MS)

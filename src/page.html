@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Orbit 128 · 固件安装</title>
+<style>
+*{box-sizing:border-box;letter-spacing:0}
+body{margin:0;color:#171817;background:#f9faf8;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{width:min(1040px,90%);margin:auto}
+header{background:white;border-bottom:1px solid #e2e4df}
+.row,.brand,button,a{display:flex;align-items:center;gap:9px}
+.row{justify-content:space-between}
+header .row{height:69px}
+.brand{font-weight:650;font-size:19px}
+.brand svg{width:22px;height:24px}
+small,.muted,dt,summary,footer{color:#696d68;font-size:13px}
+#status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#9ea39c;margin:0 8px 2px 0}
+#status.ok:before{background:#188459}
+#status.bad:before{background:#ba432f}
+main{display:grid;grid-template-columns:46% 48%;gap:6%;align-items:center;padding:48px 0}
+figure{margin:0;min-width:0}
+figure img{width:100%;display:block;aspect-ratio:1.08;object-fit:contain;mix-blend-mode:multiply}
+figcaption{text-align:center;color:#666c66;font-size:12px;margin-top:16px}
+section{min-width:0}
+h1,h2,p,dl{margin:0} h1{font-size:29px;line-height:1.4;font-weight:650}
+.mono,pre{font-family:Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.version{font-size:15px;color:#17704d;background:transparent;border:0;padding:6px;cursor:pointer}
+.version:disabled{opacity:1;cursor:default}
+ol{display:flex;list-style:none;margin:27px 0 21px;padding:0;align-items:center}
+li{display:flex;align-items:center;gap:8px;font-size:13px;color:#777b77}
+li:not(:last-child){flex:1}
+li:not(:last-child):after{content:"";flex:1;border-top:1px solid #d8dcd7;margin:0 14px 0 6px}
+li i{font-style:normal;font-size:12px;width:23px;height:23px;line-height:21px;text-align:center;border:1px solid #c9ccc7;border-radius:50%}
+li.active{font-weight:600;color:#171817}
+li.active i{background:#171817;color:#fff;border-color:#171817}
+li.done i{background:#e0efe7;color:#176245;border-color:#e0efe7}
+dl{border-block:1px solid #dfe2dc;padding:9px 0}
+dl .row{padding:7px 0}
+dd{margin:0;text-align:right;font-size:14px;font-weight:500;max-width:69%;overflow-wrap:anywhere}
+#hint{margin:19px 0 13px;font-size:13px;color:#525952;min-height:42px;overflow-wrap:anywhere}
+#hint.bad{color:#a43827}
+button,a{color:inherit;font:inherit;justify-content:center;cursor:pointer;text-decoration:none}
+button{border:1px solid #d9dcd7;border-radius:8px;background:white;padding:11px 16px;font-weight:550}
+button:hover{background:#eee}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:#161815;color:white;border:1px solid #161815;flex:1}
+.primary:hover:enabled{background:#30352f}
+.primary:disabled{background:#555}
+button svg,a svg,summary svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+#track{margin:12px 0 14px} progress{width:100%;height:6px;display:block;appearance:none;border:none;margin:10px 0 0}
+progress::-webkit-progress-bar{background:#e1e5e0;border-radius:4px}
+progress::-webkit-progress-value{background:#19754f;border-radius:4px}
+details{border-top:1px solid #dfe2dc}
+summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:18px 0;list-style:none}
+summary svg:last-child{margin-left:auto}
+details[open] summary svg:last-child{transform:rotate(180deg)}
+pre{margin:0 0 18px;white-space:pre-wrap;word-break:break-all;font-size:13px;max-height:212px;overflow:auto}
+footer{border-top:1px solid #dfe2dc;padding:20px 0 28px}
+footer a:hover{text-decoration:underline}
+.links{display:flex;gap:21px}
+dialog{border:1px solid #ddd;border-radius:8px;padding:25px;width:min(395px,90vw);color:inherit}
+dialog::backdrop{background:#1116}
+dialog p{margin:15px 0 24px}
+@media(max-width:760px){
+.wrap{width:min(500px,90%)}header .row{height:57px}
+main{display:block;padding:22px 0}figure img{height:162px}figcaption{margin:5px 0 18px}
+h1{font-size:24px}ol{margin:18px 0}li{gap:5px}
+li:not(:last-child):after{margin:0 6px}
+footer.row{flex-direction:column-reverse;align-items:start;gap:14px}
+}
+</style></head>
+<body>
+<header><div class="wrap row"><div class="brand"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 1C8 6 1 10 1 16a6 6 0 0 0 10 4l-3 5h8l-3-5a6 6 0 0 0 10-4C23 10 16 6 12 1"/></svg>Orbit 128</div><span class="muted" id="status" role="status">USB 未连接</span></div></header>
+<div class="wrap">
+<main>
+<figure><img src="data:image/png;base64,IMAGE_DATA" alt="Orbit 128 自动发牌机装配线稿"><figcaption>Orbit 128　/　HS3 高速版自动发牌机　·　预览版</figcaption></figure>
+<section>
+<div class="row"><h1>固件安装</h1><select id="version" class="mono version" aria-label="固件版本">VERSION_OPTIONS</select></div>
+<ol><li class="active"><i>1</i>连接主板</li><li><i>2</i>写入校验</li><li><i>3</i>完成</li></ol>
+<dl>
+<div class="row"><dt>适配主板</dt><dd>CyberBrick RC · ESP32-C3</dd></div>
+<div class="row"><dt>原厂版本</dt><dd class="mono">01.00.00.13</dd></div>
+<div class="row"><dt>当前固件</dt><dd id="current" class="muted">等待检测</dd></div>
+</dl>
+<p id="hint" role="status">断开电池、电机和舵机，只接 USB 数据线。<br>检测会暂停主板上正在运行的程序。</p>
+<div id="track" hidden><div class="row"><small id="task"></small><small class="mono" id="percent"></small></div><progress max="100" value="0"></progress></div>
+<div class="row"><button id="action" class="primary"><svg viewBox="0 0 24 24" class="lucide lucide-plug" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8M4 8h16"/></svg><span id="caption">连接主板</span></button><button id="release" hidden>断开连接</button></div>
+</section></main>
+<details><summary><svg class="lucide lucide-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6m8 14h8"/></svg>安装日志<svg class="lucide lucide-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary><pre id="log">等待连接</pre></details>
+<footer class="row"><span>桌面版 Chrome / Edge　·　Web Serial</span>
+<div class="links"><a href="https://github.com/casatift/Orbit128" target="_blank" rel="noopener"><svg class="lucide lucide-code-xml" viewBox="0 0 24 24"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4m8-12-4 16"/></svg>源代码</a><a id="download" download href="OTA_PATH"><svg class="lucide lucide-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>下载 OTA</a></div></footer>
+</div>
+<dialog id="confirm"><h2 id="title"></h2><p id="detail"></p><form method="dialog" class="row"><button value="cancel" autofocus>取消</button><button value="yes" class="primary">确认继续</button></form></dialog>
+<script>INSTALL_SCRIPT</script></body></html>

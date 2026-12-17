@@ -1,0 +1,15 @@
+*.key
+*.dealer
+!docs/Orbit128-v*.dealer
+*.pdf
+*.step
+*.stp
+*.3mf
+*.stl
+*.zip
+*.pem
+wifi.json
+wifi.pending
+__pycache__/
+*.bak
+*.tmp

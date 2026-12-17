@@ -1,0 +1,6 @@
+firmware/** -text
+docs/*.dealer binary
+docs/index.html -text
+src/*.js -text
+src/*.html -text
+src/*.png binary

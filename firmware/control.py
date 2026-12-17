@@ -1,0 +1,294 @@
+from dealer import Dealer
+from profiles import apply_idle, values, Profile
+from deal_button import DealButton
+
+
+class DryBoard:
+    button = None
+    def brake(self):
+        self.active = None
+
+    def turn(self, angle):
+        self.s1 = angle
+
+    def drive(self, side, speed):
+        self.active = side
+
+
+class Control:
+    def __init__(self, storage, hw, diff, live=False):
+        self.storage, self.hw, self.diff = storage, hw, diff
+        self.live = live
+        self.allow_arm = False
+        self.saved = storage.load()
+        self.button_enabled = storage.button_enabled()
+        if self.button_enabled:
+            from board import button_input
+            self.hw.button = button_input()
+        self.dealer = Dealer(hw, self.saved, diff)
+        self.key, self.button_start = DealButton(diff), None
+        self.presses = 0
+        self.owner, self.last, self.single = None, 0, False
+        self.revision = 0
+        self.serial = 0
+        self.trial = None
+        self.tester = None
+        self.updating = False
+        self.record_count = 0
+
+    def checkpoint(self):
+        d = self.dealer
+        if not self.live or self.updating or d.phase in ('feed','coast','reverse'):
+            return
+        if not d.moving or d.count != self.record_count:
+            self.record_count = d.count
+            self.storage.remember(d.position)
+
+    def can_arm(self):
+        return (self.allow_arm and not self.live and not self.updating
+                and self.dealer.state == 'idle' and not self.trial
+                and (not self.button_enabled or
+                     (self.key.stable is False and self.hw.button.value() == 1)))
+
+    def status(self, client, now, full=False):
+        if self.owner == client:
+            self.last = now
+        if self.tester == client:
+            self.trial_at = now
+        d = self.dealer
+        result = dict(state=d.state, phase=d.phase, done=d.count, total=d.target,
+                      live=self.live, locked=self.allow_arm and not self.live, single=self.single, rev=self.revision,
+                      pending=d.pause_pending, serial=self.serial, trial=self.trial,
+                      mine=self.tester==client, updating=self.updating, probe=d.probe)
+        result['button_enabled'] = self.button_enabled
+        result['stopping'] = d.stop_pending
+        result['can_arm'] = self.can_arm()
+        result['button'] = self.key.stable
+        result['presses'] = self.presses
+        if not self.single and d.tallies is not None and d.probe is None:
+            result['tallies'] = d.tallies
+        if self.single and d.target > 1:
+            result['batch_seat'] = self.single_seat
+        if d.state != 'idle' and d.probe is None and d.phase != 'park':
+            result['seat'] = self.single_seat if self.single else d.order[d.count % len(d.order)]
+            if d.phase == 'feed' and d.moving:
+                result['turning'] = True
+            if d.phase in ('coast','reverse') and d.moving:
+                result['turning'] = True
+                if not d.aiming:
+                    if d.count + 1 < d.target:
+                        result['seat'] = d.order[(d.count + 1) % len(d.order)]
+                    else:
+                        del result['seat']
+        if d.probe is not None:
+            result['elapsed']=d.feed_elapsed
+            result['duration']=d.cfg.FEED_MS
+        if self.trial:
+            result['moving']=d.moving
+        if full:
+            result['driver']='bbl.motors'
+        if full and self.live and hasattr(self.hw,'motor_status'):
+            result['motor_steps']=self.hw.motor_status()
+            result['motor_ticks']=self.hw.ticks
+        if full:
+            result['cfg'] = values(self.saved)
+            result['presets'] = self.storage.presets
+            result['rig'] = 'six'
+        return result
+
+    def restore(self):
+        self.dealer.cfg = self.saved
+        self.owner = None
+
+    def stop(self, now, immediate=False):
+        d = self.dealer
+        if not immediate and d.state == 'running' and d.phase in ('feed','coast','reverse','align'):
+            d.stop_pending = True
+            d.event('short', now)
+            if d.phase != 'feed' and not d.aiming:
+                d.moving = False
+            return
+        self.trial = self.tester = None
+        d.event('cancel', now)
+        self.restore()
+        self.single = False
+        d.target = len(self.saved.SEATS)*self.saved.CARDS_EACH
+        d.count = 0
+
+    def act(self, msg, now):
+        client, op = msg['id'], msg['op']
+        if not isinstance(client, str) or not 1 <= len(client) <= 40:
+            raise ValueError('client')
+        d = self.dealer
+        if op in ('sync','status'):
+            return self.status(client, now, op == 'sync')
+        if self.updating:
+            raise ValueError('updating')
+        if op in ('stop','abort'):
+            self.stop(now, op=='abort')
+            self.serial += 1
+            return self.status(client, now)
+        if d.probe is not None or d.stop_pending:
+            raise ValueError('busy')
+        if msg.get('rev') != self.revision or msg.get('serial') != self.serial:
+            raise ValueError('stale')
+        if self.trial and op not in ('test','center','save'):
+            raise ValueError('center')
+        if self.trial and self.tester != client and op != 'center':
+            raise ValueError('occupied')
+        if op == 'probe' and self.live and d.state == 'idle':
+            config=values(self.saved)
+            for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
+                config[field]=msg['params'][field]
+            d.probe_once(Profile(config),now)
+            self.owner,self.last=client,now
+        elif op == 'test' and self.live and d.state == 'idle':
+            axis, angle = msg['axis'], msg['angle']
+            if axis != 'S1':
+                raise ValueError('axis')
+            config=values(self.saved)
+            config['PARK']=angle
+            for field in ('TURN_DPS','ACCEL_MS','DECEL_MS','SETTLE_MS'):
+                config[field]=msg.get('params',{}).get(field,config[field])
+            d.cfg=Profile(config)
+            d.move(angle,now)
+            self.trial = (axis, angle)
+            self.tester, self.trial_at = client, now
+        elif op == 'center' and self.live and d.state == 'idle':
+            self.center_test(now)
+        elif op == 'button':
+            if self.live or d.state != 'idle':
+                raise ValueError('locked_only')
+            enabled = msg.get('enabled')
+            if type(enabled) is not bool:
+                raise ValueError('settings')
+            if enabled != self.button_enabled:
+                from board import button_input
+                pin = button_input() if enabled else None
+                self.storage.save_button(enabled)
+                self.hw.button = pin
+                self.button_enabled = enabled
+                self.key, self.button_start = DealButton(self.diff), None
+                self.presses = 0
+        elif op == 'arm' and self.allow_arm and not self.live and d.state == 'idle':
+            if not self.can_arm():
+                raise ValueError('held')
+            from board import Board
+            self.hw = d.io = Board(self.saved, self.hw.button if self.button_enabled else None)
+            d.position = self.saved.PARK
+            self.live = True
+        elif op == 'save' and d.state == 'idle':
+            if not isinstance(msg.get('cfg'), dict):
+                raise ValueError('settings')
+            if any(k not in ('SEATS','CARDS_EACH','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
+                             'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS')
+                   for k in msg['cfg']):
+                raise ValueError('settings')
+            apply_idle(d, self.storage, msg['cfg'])
+            self.saved = d.cfg
+            if self.trial:
+                self.center_test(now)
+            self.single = False
+            self.revision += 1
+        elif op in ('start','one','batch') and d.state == 'idle':
+            if self.allow_arm and not self.live:
+                raise ValueError('locked')
+            c = self.saved
+            target = len(c.SEATS)*c.CARDS_EACH
+            if op in ('one','batch'):
+                i = msg['seat']
+                if type(i) is not int or not 0 <= i < len(c.SEATS):
+                    raise ValueError('seat')
+                target = 1 if op == 'one' else msg.get('count')
+                if op == 'batch' and (type(target) is not int or not 2 <= target <= 162):
+                    raise ValueError('count')
+                config = values(c)
+                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1)
+                c = Profile(config)
+                self.single_seat = i
+            self.single = op != 'start'
+            d.cfg, d.target = c, target
+            d.fixed_test = op == 'batch'
+            d.event('short', now)
+            self.owner, self.last = client, now
+        elif op == 'pause' and d.state == 'running' and d.phase != 'park':
+            d.event('short', now)
+        elif op == 'resume' and d.state == 'paused':
+            d.event('short', now)
+            self.owner, self.last = client, now
+        else:
+            raise ValueError('busy')
+        self.serial += 1
+        return self.status(client, now, op == 'save')
+
+    def center_test(self, now):
+        self.restore()
+        if self.dealer.position != self.saved.PARK or self.trial:
+            self.dealer.state = 'running'
+            self.dealer.travel(self.saved.PARK,now,'park')
+        self.trial = self.tester = None
+
+    def tick(self, now):
+        d = self.dealer
+        if self.updating:
+            return
+        event = None
+        if self.button_enabled:
+            down = self.hw.button.value() == 0
+            previous = self.key.stable
+            event = self.key.poll(down, now)
+            if previous is False and self.key.stable is True:
+                self.presses += 1
+            if not self.live or self.trial or d.probe is not None:
+                self.button_start = None
+                event = None
+            elif down and self.button_start is None:
+                self.button_start = (d.state, self.serial)
+        if self.trial:
+            if self.diff(now,self.trial_at) > 5000:
+                self.center_test(now)
+                self.serial += 1
+            elif self.trial[0]=='S1':
+                d.advance(now)
+            return
+        if self.live and self.button_enabled and d.probe is None:
+            if event == 'cancel':
+                self.stop(now)
+                self.serial += 1
+            elif event == 'short' and not d.stop_pending and self.button_start == (d.state, self.serial):
+                if d.state == 'idle':
+                    self.single = False
+                    d.fixed_test = False
+                    d.cfg = self.saved
+                    d.target = len(d.cfg.SEATS)*d.cfg.CARDS_EACH
+                d.event(event, now)
+                self.owner = None
+                self.serial += 1
+                if d.state == 'idle':
+                    self.restore()
+            if self.key.stable is False and self.key.raw is False:
+                self.button_start = None
+        if d.probe is not None and self.diff(now,self.last)>2500:
+            self.stop(now, True)
+            self.serial+=1
+            return
+        if (self.owner and d.probe is None and d.phase=='feed' and
+                d.cfg.FEED_MS>1000 and self.diff(now,self.last)>5000):
+            self.stop(now, True)
+            self.serial+=1
+            return
+        if (self.owner and d.state == 'running' and d.phase!='park' and not d.pause_pending and
+                self.diff(now,self.last) > 5000):
+            d.event('short', now)
+            if not d.pause_pending:
+                self.owner = None
+            self.serial += 1
+        before = d.state
+        if self.button_start is None or d.phase not in ('ready','turn'):
+            d.tick(now)
+        if d.stop_pending and (d.state != 'running' or d.phase == 'park'):
+            self.stop(now, True)
+        if d.state != before:
+            self.serial += 1
+            if d.state == 'idle':
+                self.restore()

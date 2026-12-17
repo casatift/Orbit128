@@ -1,0 +1,191 @@
+import json
+from dealer import validate, SPREAD
+
+# Shared with the OTA build, independent of the device's original settings.py.
+DEFAULTS = dict(SEATS=(10,40,70,100,130,160), CARDS_EACH=1,
+                SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70,
+                PARK=10, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
+                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90)
+FIELDS = tuple(DEFAULTS)
+KEYS = ('config_a', 'config_b')
+MAX_BYTES = 1536
+
+
+def anchored(seats, park):
+    if not seats:
+        raise ValueError('seats')
+    out = []
+    for angle in seats:
+        target = park + (angle - seats[0]) % 180
+        if target > 175:
+            target -= 180
+        if not 5 <= target <= 175:
+            raise ValueError('travel')
+        out.append(target)
+    return out
+
+
+def values(cfg):
+    return {k: getattr(cfg, k, DEFAULTS.get(k)) for k in FIELDS}
+
+
+class Profile:
+    def __init__(self, data):
+        if set(data) != set(FIELDS):
+            raise ValueError('missing or unknown field')
+        for k in FIELDS:
+            v = data[k]
+            if k == 'SEATS':
+                if type(v) not in (list, tuple):
+                    raise ValueError(k)
+                v = tuple(v)
+            elif type(v) is not int and not (k == 'PARK' and type(v) is float):
+                raise ValueError(k)
+            # HS3 has one less gear stage. Old profiles may still have a positive sign.
+            setattr(self, k, -abs(v) if k == 'SPEED' else v)
+        validate(self)
+
+
+def checksum(raw):
+    h = 5381
+    for b in raw:
+        h = (h * 33 + b) & 0xffffffff
+    return ('%08x' % h).encode()
+
+
+class Storage:
+    def __init__(self, nvs=None):
+        if nvs is None:
+            from esp32 import NVS
+            nvs = NVS('sixgear')
+        self.nvs = nvs
+        self.last_angle = None
+
+    def previous_angle(self, fallback):
+        try:
+            value = self.nvs.get_i32('s1_tenths')
+        except OSError:
+            return fallback
+        if 50 <= value <= 1750:
+            self.last_angle = value
+            return value / 10
+        return fallback
+
+    def remember(self, angle):
+        value = round(angle * 10)
+        if value != self.last_angle and 50 <= value <= 1750:
+            self.last_angle = value
+            try:
+                self.nvs.set_i32('s1_tenths', value)
+                self.nvs.commit()
+            except OSError:
+                print('S1 position not saved')
+
+    def button_enabled(self):
+        try:
+            return self.nvs.get_i32('s3_button') == 1
+        except OSError as exc:
+            if exc.args and exc.args[0] in (-4354, 4354, 2, -2):
+                return False
+            raise
+
+    def save_button(self, enabled):
+        self.nvs.set_i32('s3_button', int(enabled))
+        self.nvs.commit()
+        if self.button_enabled() != enabled:
+            raise OSError('S3 readback failed')
+
+    def _read(self, key):
+        buf = bytearray(MAX_BYTES)
+        try:
+            n = self.nvs.get_blob(key, buf)
+        except OSError as e:
+            # ESP_ERR_NVS_NOT_FOUND / ENOENT
+            if e.args and e.args[0] in (-4354, 4354, 2, -2):
+                return None
+            raise
+        raw = bytes(buf[8:n])
+        if checksum(raw) != bytes(buf[:8]):
+            return False
+        try:
+            version, seq, data = json.loads(raw.decode())
+            if type(data) is not dict or version not in (1,2) or type(seq) is not int or seq < 1:
+                return False
+            presets=data.pop('presets',{})
+            if version == 1:
+                data['PARK'] = 10
+                data['SEATS'] = anchored(data['SEATS'], 10)
+                for k in presets:
+                    presets[k][0] = anchored(presets[k][0], 10)
+            if data['SEATS'][0] != data['PARK']:
+                return False
+            data.setdefault('DEAL_MODE', 0)
+            data.setdefault('LEAD_PCT', DEFAULTS['LEAD_PCT'])
+            data.setdefault('RETURN_DPS', data['TURN_DPS'])
+            if type(data['DEAL_MODE']) is int and data['DEAL_MODE'] == 1:
+                data['DEAL_MODE'] = SPREAD
+            return seq, Profile(data), presets
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+            return False
+
+    def latest(self):
+        best = None
+        damaged = False
+        for key in KEYS:
+            entry = self._read(key)
+            if entry is False:
+                damaged = True
+            if entry and (not best or entry[0] > best[0]):
+                best = (entry[0], key, entry[1], entry[2])
+        if damaged and not best:
+            raise ValueError('No valid profile. Inspect NVS before enabling motors.')
+        if damaged:
+            print('Damaged profile ignored. Check calibration before dealing.')
+        if best:
+            return best
+        return (0, None, Profile(DEFAULTS), {})
+
+    def load(self):
+        _, _, cfg, self.presets = self.latest()
+        self.presets[str(len(cfg.SEATS))]=[cfg.SEATS,cfg.CARDS_EACH]
+        return cfg
+
+    def save(self, changes):
+        seq, key, current, presets = self.latest()
+        data = values(current)
+        data.update(changes)
+        if 'SEATS' not in changes and 'PARK' in changes:
+            data['SEATS'] = anchored(current.SEATS, data['PARK'])
+        cfg = Profile(data)
+        if cfg.SEATS[0] != cfg.PARK:
+            raise ValueError('anchor')
+        if key and values(cfg) == values(current):
+            return current
+        dest = KEYS[1] if key == KEYS[0] else KEYS[0]
+        for p in (current,cfg):
+            presets[str(len(p.SEATS))]=[p.SEATS,p.CARDS_EACH]
+        data=values(cfg)
+        data['presets']=presets
+        for k in presets:
+            presets[k][0] = anchored(presets[k][0], cfg.PARK)
+        raw = json.dumps([2, seq+1, data]).encode()
+        if len(raw)+8 > MAX_BYTES:
+            raise ValueError('Profile too large')
+        self.nvs.set_blob(dest, checksum(raw) + raw)
+        self.nvs.commit()
+        check = self._read(dest)
+        if not check or check[0] != seq+1 or values(check[1]) != values(cfg):
+            raise OSError('NVS readback failed')
+        self.presets=check[2]
+        return check[1]
+
+
+def apply_idle(dealer, storage, changes):
+    if dealer.state != 'idle':
+        raise ValueError('Wait for idle before saving')
+    cfg = storage.save(changes)
+    dealer.cfg = cfg
+    dealer.target = len(cfg.SEATS) * cfg.CARDS_EACH
+    dealer.count = 0
+    dealer.tallies = None
+    return values(cfg)
