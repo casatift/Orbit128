@@ -50,6 +50,8 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
+    if type(c.EXTRA_LAST) is not int or not 0 <= c.EXTRA_LAST <= 54:
+        raise ValueError('extra')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
         raise ValueError('lead')
     if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
@@ -78,7 +80,7 @@ class Dealer:
     def __init__(self, hw, cfg, diff):
         validate(cfg)
         self.io, self.cfg, self.diff = hw, cfg, diff
-        self.target = len(cfg.SEATS) * cfg.CARDS_EACH
+        self.target = cfg.total()
         self.count = 0
         self.tallies = None
         self.io.brake()
@@ -106,14 +108,33 @@ class Dealer:
             self.lead_ms = c.FEED_MS * c.LEAD_PCT // 100
         rate = (c.RETURN_DPS if wrap else c.TURN_DPS) / 1000.0
         up, down = c.ACCEL_MS, c.DECEL_MS
-        cruise = distance / rate - (up + down) / 2
+        normal = c.TURN_DPS / 1000.0
+        self.taper = 0
+        if wrap and rate > normal:
+            # Integrate a fast-to-normal ramp, then decelerate as for an ordinary seat.
+            down = down or 200
+            if distance > normal * (up + down) / 2:
+                # Solve the no-cruise distance for the highest reachable peak.
+                a = 2 * distance - normal * down
+                span = up + down
+                peak = (a + (a*a + 4*span*normal*normal*down)**0.5) / (2*span)
+                rate = min(rate, peak)
+                self.taper = down * (rate - normal) / rate
+                tail = ((rate + normal) * self.taper + normal * down) / 2
+                cruise = max(0, (distance - tail) / rate - up / 2)
+                self.normal = normal if target > self.position else -normal
+                self.lead_ms = min(self.lead_ms, down)
+            else:
+                rate = normal
+        if not self.taper:
+            cruise = distance / rate - (up + down) / 2
         if cruise < 0:
             # Short travel: triangular profile with the same acceleration.
             scale = (2 * distance / (rate * (up + down))) ** 0.5
             rate, up, down, cruise = rate * scale, up * scale, down * scale, 0
         self.rate = rate if target > self.position else -rate
         self.up, self.down = up, down
-        self.duration = up + cruise + down
+        self.duration = up + cruise + self.taper + down
         self.started = self.written = now
 
     def advance(self, now):
@@ -127,6 +148,13 @@ class Dealer:
             return False
         elif t < self.up:
             self.position = self.origin + self.rate * t * t / (2 * self.up)
+        elif self.taper and left <= self.down + self.taper:
+            if left <= self.down:
+                remaining = self.normal * left * left / (2 * self.down)
+            else:
+                u = left - self.down
+                remaining = self.normal * (self.down / 2 + u) + (self.rate - self.normal) * u * u / (2 * self.taper)
+            self.position = self.goal - remaining
         elif left < self.down:
             self.position = self.goal - self.rate * left * left / (2 * self.down)
         else:
@@ -141,7 +169,8 @@ class Dealer:
 
     def wraps(self, index):
         n = len(self.cfg.SEATS)
-        return self.cfg.DEAL_MODE == SEQUENTIAL and n > 1 and index > 0 and index % n == 0
+        return (self.cfg.DEAL_MODE == SEQUENTIAL and n > 1 and
+                0 < index < n * self.cfg.CARDS_EACH and index % n == 0)
 
     def probe_once(self, cfg, now):
         self.probe = 0
@@ -168,6 +197,15 @@ class Dealer:
             if action == 'start':
                 self.count = 0
                 self.order = seat_order(self.cfg.SEATS, self.cfg.CARDS_EACH, self.cfg.DEAL_MODE)
+                if self.cfg.EXTRA_LAST:
+                    n = len(self.cfg.SEATS)
+                    normal = n * self.cfg.CARDS_EACH
+                    plan = bytearray(normal + self.cfg.EXTRA_LAST)
+                    for i in range(normal):
+                        plan[i] = self.order[i % len(self.order)]
+                    for i in range(normal, len(plan)):
+                        plan[i] = n - 1
+                    self.order = plan
                 self.tallies = [0] * len(self.cfg.SEATS)
             self.state = 'running'
             self.pause_pending = False

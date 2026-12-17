@@ -112,7 +112,7 @@ class Control:
         d.event('cancel', now)
         self.restore()
         self.single = False
-        d.target = len(self.saved.SEATS)*self.saved.CARDS_EACH
+        d.target = self.saved.total()
         d.count = 0
 
     def act(self, msg, now):
@@ -180,7 +180,7 @@ class Control:
         elif op == 'save' and d.state == 'idle':
             if not isinstance(msg.get('cfg'), dict):
                 raise ValueError('settings')
-            if any(k not in ('SEATS','CARDS_EACH','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
+            if any(k not in ('SEATS','CARDS_EACH','EXTRA_LAST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS')
                    for k in msg['cfg']):
                 raise ValueError('settings')
@@ -194,7 +194,7 @@ class Control:
             if self.allow_arm and not self.live:
                 raise ValueError('locked')
             c = self.saved
-            target = len(c.SEATS)*c.CARDS_EACH
+            target = c.total()
             if op in ('one','batch'):
                 i = msg['seat']
                 if type(i) is not int or not 0 <= i < len(c.SEATS):
@@ -203,7 +203,7 @@ class Control:
                 if op == 'batch' and (type(target) is not int or not 2 <= target <= 162):
                     raise ValueError('count')
                 config = values(c)
-                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1)
+                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_LAST=0)
                 c = Profile(config)
                 self.single_seat = i
             self.single = op != 'start'
@@ -260,7 +260,7 @@ class Control:
                     self.single = False
                     d.fixed_test = False
                     d.cfg = self.saved
-                    d.target = len(d.cfg.SEATS)*d.cfg.CARDS_EACH
+                    d.target = d.cfg.total()
                 d.event(event, now)
                 self.owner = None
                 self.serial += 1

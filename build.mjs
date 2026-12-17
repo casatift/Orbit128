@@ -10,16 +10,31 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=current==='020131'?[current,'020130']:[current]
+const builds=[current,...['020131','020130'].filter(v=>v!==current)]
+function archived(ver,build){
+ const pkg=read('docs/Orbit128-'+ver+'.dealer')
+ const body=pkg.subarray(0,-32)
+ if(body.toString('ascii',0,8)!=='ORBIT128'||!digest(body).equals(pkg.subarray(-32)))throw Error('Invalid '+ver)
+ let offset=8+4*(names.length-3)
+ const files=names.slice(3).map((_,i)=>{
+  const n=body.readUInt32BE(8+i*4)
+  const part=body.subarray(offset,offset+n)
+  offset+=n
+  if(!n||part.length!==n)throw Error('Invalid length in '+ver)
+  return part
+ })
+ if(offset!==body.length||files.at(-1).toString()!==build)throw Error('Version mismatch in '+ver)
+ return files
+}
 const options=[]
 for(const build of builds){
  const ver='v'+[0,2,4].map(i=>Number(build.slice(i,i+2))).join('.')
  options.push('<option>'+ver+'</option>')
- const contents=names.map(name=>{
+ const archive=build===current?null:archived(ver,build)
+ const contents=names.map((name,i)=>{
+  if(archive&&i>=3)return archive[i-3]
   if(name==='build.txt')return Buffer.from(build)
-  const buf=read('firmware/'+name)
-  if(name==='index.html'&&build!==current)return Buffer.from(buf.toString().replace('固件包 · 支持重刷与降级','固件包'))
-  return buf
+  return read('firmware/'+name)
  })
  variants[ver]={}
  for(const [i,name] of names.entries()){
@@ -27,6 +42,7 @@ for(const build of builds){
   if(build===current)base[name]=f
   else if(base[name].hash!==f.hash)variants[ver][name]=f
  }
+ if(archive)continue
  const parts=contents.slice(3)
  const header=Buffer.alloc(8+4*parts.length)
  header.write('ORBIT128')

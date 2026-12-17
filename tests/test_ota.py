@@ -22,17 +22,20 @@ async def attempt(data, current, ok, split):
         assert int(Path(folder,'b','build.txt').read_text())==ok
 
 async def test():
-    latest=pack_update.package(20131)
-    assert latest==(root/'docs/Orbit128-v2.1.31.dealer').read_bytes()
+    latest=pack_update.package(20132)
+    assert latest==(root/'docs/Orbit128-v2.1.32.dealer').read_bytes()
+    previous=(root/'docs/Orbit128-v2.1.31.dealer').read_bytes()
     older=(root/'docs/Orbit128-v2.1.30.dealer').read_bytes()
     for split in (0,18,48,320):
-        await attempt(latest,20130,20131,split)
-        await attempt(latest,20131,20131,split)
-        await attempt(older,20131,20130,split)
+        await attempt(latest,20130,20132,split)
+        await attempt(latest,20131,20132,split)
+        await attempt(latest,20132,20132,split)
+        await attempt(previous,20132,20131,split)
+        await attempt(older,20132,20130,split)
         for i in (0,30,480,len(latest)-1):
             bad=bytearray(latest)
             bad[i]^=1
             await attempt(bytes(bad),20130,None,split)
         await attempt(latest[:-3],20130,None,split)
-    print('PASS 32 OTA cases')
+    print('PASS 40 OTA cases')
 asyncio.run(test())
