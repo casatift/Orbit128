@@ -3,7 +3,7 @@ const enc=new TextEncoder()
 function assert(ok,text){if(!ok)throw Error(text)}
 async function bounded(p,ms){
  let timer
- try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('USB 通信超时。请重新插拔主板并重试。')),ms)})])}
+ try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(t('USB 通信超时。请重新插拔主板并重试。','USB timeout. Reconnect the board and try again.'))),ms)})])}
  finally{clearTimeout(timer)}
 }
 class Serial {
@@ -34,11 +34,11 @@ class Serial {
     this.buffer=this.buffer.slice(i+token.length)
     return result
    }
-   assert(this.buffer.length<16384,'串口响应超长，已停止。')
+   assert(this.buffer.length<16384,t('串口响应超长，已停止。','Serial response too long. Stopped.'))
    const left=deadline-Date.now()
-   assert(left>0,'主板响应超时。')
+   assert(left>0,t('主板响应超时。','Board response timed out.'))
    const {done,value}=await bounded(this.reader.read(),left)
-   assert(!done,'USB 已断开。')
+   assert(!done,t('USB 已断开。','USB disconnected.'))
    this.buffer+=this.decoder.decode(value,{stream:true})
   }
  }
@@ -47,8 +47,8 @@ class Serial {
   const reply=await this.until('\x04',12000)
   const err=await this.until('\x04')
   await this.until('>')
-  assert(reply.startsWith('OK'),'主板未确认命令。')
-  if(err.trim())throw Error('主板返回 '+err.trim().split('\n').pop().slice(0,120))
+  assert(reply.startsWith('OK'),t('主板未确认命令。','The board did not acknowledge the command.'))
+  if(err.trim())throw Error(t('主板返回 ','Board error · ')+err.trim().split('\n').pop().slice(0,120))
   return reply.slice(2).trim()
  }
  async close(){

@@ -1,5 +1,18 @@
-# 迁移旧版
+# 固件打包与验证
 
-仅用于装有旧版双槽启动器且保留原设备 32 字节 update.key 的 2.1.29 主板。在仓库根目录运行 `python tools/legacy.py 路径/update.key ../migrate.dealer`。请勿公开旧密钥。通过旧版设备网页锁定并上传生成的专用包，重启并确认 2.1.32 后，即可使用通用包。迁移不覆盖网络或发牌配置。原厂主板直接按首页的 USB 步骤安装。
+**简体中文** · [English](README.en.md) · [项目首页](../README.md)
 
-其他旧版本请先核对接收器的文件顺序、头部和启动布局。这个脚本不会读取主板或主动发起升级。
+原厂 CyberBrick RC 主板请先用 [USB 刷机页](https://casatift.github.io/Orbit128/) 安装。已使用 Orbit 128 公开版的设备可在「设备」页上传 OTA 包。
+
+## 本地构建
+
+在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020136` 代表 2.1.36。
+
+```sh
+node build.mjs
+python tests/test_ota.py
+```
+
+第一步生成离线刷机页 `docs/index.html` 和配套的 `.dealer` 文件。第二步核对两种打包方法的输出，并模拟升级、重刷、降级以及损坏文件的处理。测试无需连接主板。
+
+只需生成应用更新包时，运行 `python firmware/pack_update.py ../custom.dealer`。上传前请确认来源可信，设备空闲且已锁定。升级期间保持供电，重启后在「设备」页核对版本。

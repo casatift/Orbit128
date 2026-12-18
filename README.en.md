@@ -1,0 +1,41 @@
+# Orbit 128 Automatic Card Dealer
+
+[简体中文](README.md) · **English**
+
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.36 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.36.dealer) · [Controls and tuning](firmware/README.en.md)
+
+Orbit 128 uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–10 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
+
+**Preview** · USB installation has been simulated. Validation on a factory board is still pending. The installer targets CyberBrick RC **01.00.00.13** on ESP32-C3 and depends on the existing factory MicroPython runtime and motor drivers. This repository does not include the factory runtime or a flash image for blank chips.
+
+## Languages in 2.1.36
+
+The installer and the controller use the first Chinese or English entry in your browser preferences. Chinese variants display Simplified Chinese. Other languages fall back to English if neither is listed. Choose **Auto**, **中文** or **English** in the header. Each browser remembers the selection separately for each site. The controls also work on the device hotspot without internet access. Choose the installer language before connecting USB. Earlier device firmware needs an update to display bilingual controls.
+
+## First installation over USB
+
+1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.36** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
+4. Join **Dealer-V2** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
+5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. After about 3 seconds S1 moves toward the park angle, which defaults to 10°. Check the direction before loading cards.
+
+If detection fails, open **Installation log**. The installer checks USB ID `303A:1001`, the chip and SHA-256 hashes of three factory files. It writes and verifies temporary files before changing the boot target. Reconnecting a board installed from this page lets you restore factory startup while keeping dealer settings and Wi-Fi data.
+
+## Wireless updates
+
+Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the idle board, open **Device**, select a trusted file and choose **Upload & update**. You can reinstall the same version or downgrade to a compatible build. The updater writes the inactive slot and commits the switch after the new application reports ready. If the trial boot hangs, power-cycle the board to return to the previous slot. Check configuration compatibility before downgrading.
+
+**Network safety** · The checksum verifies file integrity only. The controller has no login. Anyone who can reach it may control the motors or upload a program. Use an isolated, trusted network and keep it off the public internet. The hotspot password is public, so connect to a controlled network after setup.
+
+## Earlier releases
+
+- **2.1.35** moved extra cards to seat 1. Check the saved count after upgrading from 2.1.32. All three modes deal 0–54 extras first. With extras enabled, there is a 3-second pause after the last reverse cycle. **Shuffle** alternates between two piles at 0° and 90° and includes the extras in the total. Four players with 13 cards each plus 3 extras produce piles of 28 and 27. Combine the piles by hand. See the [operating guide](firmware/README.en.md) for button controls and limits.
+- **2.1.32** added a tapered return to seat 1 between sequential rounds. That version gave the last seat its extras after the regular rounds. For example, three players with 17 cards each plus 3 extras for seat 3 used 54 cards.
+
+## Build and test
+
+- `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
+- Run `node build.mjs` without npm dependencies. Version `020136` in `firmware/build.txt` means 2.1.36. The installer also offers archived packages 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
+- Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

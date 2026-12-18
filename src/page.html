@@ -69,9 +69,19 @@ h1{font-size:24px}ol{margin:18px 0}li{gap:5px}
 li:not(:last-child):after{margin:0 6px}
 footer.row{flex-direction:column-reverse;align-items:start;gap:14px}
 }
+#language{border:0;background:white;color:inherit;font:inherit;cursor:pointer}
+@media(max-width:460px){
+ header .row{gap:4px}.brand{font-size:15px;gap:4px}
+ #status,#language{font-size:11px}
+ :lang(en) h1{font-size:21px}
+ :lang(en) button{font-size:13px;padding:10px 8px}
+ :lang(en) #action svg{display:none}
+ :lang(en) li{font-size:12px}
+ :lang(en) li:not(:last-child):after{margin:0 2px}
+}
 </style></head>
 <body>
-<header><div class="wrap row"><div class="brand"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 1C8 6 1 10 1 16a6 6 0 0 0 10 4l-3 5h8l-3-5a6 6 0 0 0 10-4C23 10 16 6 12 1"/></svg>Orbit 128</div><span class="muted" id="status" role="status">USB 未连接</span></div></header>
+<header><div class="wrap row"><div class="brand"><svg viewBox="0 0 24 26" aria-hidden="true"><path fill="currentColor" d="M12 1C8 6 1 10 1 16a6 6 0 0 0 10 4l-3 5h8l-3-5a6 6 0 0 0 10-4C23 10 16 6 12 1"/></svg>Orbit 128</div><div class="row"><span class="muted" id="status" role="status">USB 未连接</span><select id="language" aria-label="语言 / Language"><option value="auto">Auto</option><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option></select></div></div></header>
 <div class="wrap">
 <main>
 <figure><img src="data:image/png;base64,IMAGE_DATA" alt="Orbit 128 自动发牌机装配线稿"><figcaption>Orbit 128　/　HS3 高速版自动发牌机　·　预览版</figcaption></figure>

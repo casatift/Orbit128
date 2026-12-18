@@ -10,7 +10,7 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=[current,...['020132','020131','020130'].filter(v=>v!==current)]
+const builds=[current,...['020135','020132','020131','020130'].filter(v=>v!==current)]
 function archived(ver,build){
  const pkg=read('docs/Orbit128-'+ver+'.dealer')
  const body=pkg.subarray(0,-32)
@@ -51,7 +51,10 @@ for(const build of builds){
  if(!parts.every(p=>p.length)||body.length+32>150000||body.length+32<=1024)throw Error('Invalid OTA size')
  write('docs/Orbit128-'+ver+'.dealer',Buffer.concat([body,digest(body)]))
 }
-const js=read('src/serial.js','utf8')+'\n'+read('src/installer.js','utf8')
+// Keep the device page standalone, including when packaged by pack_update.py.
+const locale=read('firmware/index.html','utf8').match(/\/\/ BEGIN shared locale([\s\S]+?)\/\/ END shared locale/)
+if(!locale)throw Error('Missing browser language helper')
+const js=locale[1]+read('src/serial.js','utf8')+'\n'+read('src/installer.js','utf8')
  .replace('BUNDLE_DATA',()=>JSON.stringify(base)).replace('VARIANTS_DATA',()=>JSON.stringify(variants))
 const html=read('src/page.html','utf8').replace('IMAGE_DATA',()=>read('src/orbit.png').toString('base64'))
  .replace('VERSION_OPTIONS',options.join('')).replace('OTA_PATH','Orbit128-'+Object.keys(variants)[0]+'.dealer')

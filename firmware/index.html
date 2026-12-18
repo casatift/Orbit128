@@ -140,6 +140,24 @@ progress{width:100%;height:5px;accent-color:#141413}
  #stateLabel{display:none}
  .ringrow .parts{gap:4px}
 }
+#language{background:transparent;color:inherit;cursor:pointer;font-size:12px;padding:5px 1px}
+:lang(en) #n{width:128px}
+:lang(en) #tallies{grid-template-columns:repeat(auto-fit,minmax(72px,1fr))}
+:lang(en) .strip .bar{height:auto;min-height:44px;padding-block:5px}
+:lang(en) #state{line-height:1.3}
+:lang(en) .strip .actions{flex:none}
+:lang(en) #forgetBox button{white-space:normal;line-height:1.2}
+@media(max-width:420px){
+ #build,#stateLabel{display:none}
+ :lang(en) .pair button{padding:0 5px;font-size:12px}
+ :lang(en) .strip button{padding:0 7px}
+ :lang(en) #patterns span{font-size:11px}
+}
+@media(max-width:355px){
+ .brand{gap:4px;font-size:13px}
+ #connection,#language{font-size:11px}
+ :lang(en) #deal .actions button{padding:0 4px;gap:2px}
+}
 </style></head>
 <body>
 <header><div class="wrap bar">
@@ -147,7 +165,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 <path d="M8 1.2C8 1.2 2.4 6.1 2.4 9.6C2.4 11.7 4 13.1 5.8 13.1C6.7 13.1 7.4 12.7 7.8 12.1L6.7 14.8H9.3L8.2 12.1C8.6 12.7 9.3 13.1 10.2 13.1C12 13.1 13.6 11.7 13.6 9.6C13.6 6.1 8 1.2 8 1.2Z"/>
 </svg>Orbit 128 <small id="build" class="mono"></small></div>
 <nav aria-label="页面"><button data-tab="deal" class="on">发牌</button><button data-tab="seats">座位</button><button data-tab="tune">调校</button><button data-tab="device">设备</button></nav>
-<span id="connection">等待连接</span></div>
+<div class="row"><span id="connection">等待连接</span><select id="language" aria-label="语言 / Language"><option value="auto">Auto</option><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option></select></div></div>
 <div class="strip top"><div class="wrap bar">
 <div class="row"><span class="muted" id="stateLabel">状态　/</span><span id="state" aria-live="polite">待机</span></div>
 <div class="actions"><button id="arm" disabled>解锁</button><button id="abort" hidden>急停</button><button class="btn-stop" id="stop">停止</button></div>
@@ -221,13 +239,80 @@ progress{width:100%;height:5px;accent-color:#141413}
 <script>
 'use strict'
 const $=id=>document.getElementById(id), all=q=>[...document.querySelectorAll(q)]
+// BEGIN shared locale
+const language=document.getElementById('language')
+const localeKey='orbit128.language'
+let english
+function t(zh,en){return english?en:zh}
+function syncLanguage(){
+ const prefs=navigator.languages?.length?navigator.languages:[navigator.language]
+ const match=prefs.map(x=>String(x).toLowerCase().split(/[-_]/)[0]).find(x=>x==='zh'||x==='en')
+ const next=(language.value==='auto'?match:language.value)!=='zh'
+ if(next===english)return
+ english=next
+ document.documentElement.lang=t('zh-CN','en')
+ language.options[0].text=t('自动','Auto')
+ for(const apply of captions)apply()
+}
+function initLanguage(refresh){
+ try{
+  const saved=localStorage.getItem(localeKey)
+  if(saved==='zh'||saved==='en')language.value=saved
+ }catch{}
+ language.onchange=()=>{
+  try{localStorage.setItem(localeKey,language.value)}catch{}
+  syncLanguage()
+  refresh()
+ }
+ window.addEventListener('languagechange',()=>{
+  if(!language.disabled&&language.value==='auto'){syncLanguage();refresh()}
+ })
+ syncLanguage()
+}
+// Capture only template labels before any network names or filenames arrive.
+const captions=[]
+function bindLabels(labels){
+ for(const el of document.querySelectorAll('body *:not(script)')){
+  for(const node of el.childNodes){
+   if(node.nodeType!==3)continue
+   const key=node.data.trim()
+   if(Object.prototype.hasOwnProperty.call(labels,key))captions.push(()=>node.data=t(key,labels[key]))
+  }
+  for(const attr of ['aria-label','placeholder','title','alt']){
+   const key=el.getAttribute(attr)
+   if(Object.prototype.hasOwnProperty.call(labels,key))captions.push(()=>el.setAttribute(attr,t(key,labels[key])))
+  }
+ }
+}
+// END shared locale
+bindLabels({
+ '页面':'Pages','发牌':'Deal','座位':'Seats','调校':'Tuning','设备':'Device',
+ '等待连接':'Connecting','状态　/':'Status /','待机':'Idle','解锁':'Unlock','急停':'E-stop','停止':'Stop',
+ '本局设置':'Deal settings','人数':'Players','每人张数':'Cards each','减少张数':'Fewer cards','增加张数':'More cards',
+ '首位加发':'Seat 1 extras','减少加发张数':'Fewer extras','增加加发张数':'More extras',
+ '发牌模式':'Deal mode','顺序发牌':'Sequential','往返发牌':'Zigzag','分散发牌':'Spread',
+ '保存设置':'Save','洗牌':'Shuffle','开始发牌':'Deal','发牌进度':'Progress','张':'cards',
+ '定点测试':'Single-seat test','测试座位':'Seat','连发张数':'Batch size','发一张':'Deal one','连续出牌':'Deal batch',
+ '转盘方向':'Direction','1 号位 · 停车方向 0°':'Seat 1 · Parked at 0°','转盘角度 · 步进 1°':'Table angle · 1° steps',
+ '均分':'Space evenly','反向':'Reverse','保存':'Save','M2 搓轮':'M2 roller','试送一张':'Test feed',
+ 'S1 转台':'S1 turntable','试停车角':'Test park angle','回停车位':'Park',
+ 'Wi-Fi 设置':'Wi-Fi settings','取消':'Cancel','忘记并重启':'Forget & restart','网络名称':'Network name',
+ '选择或输入 SSID':'Choose or enter an SSID','附近的 Wi-Fi':'Nearby Wi-Fi','Wi-Fi 密码':'Wi-Fi password',
+ '8 至 63 字节':'8 to 63 bytes','显示或隐藏密码':'Show or hide password','保存并重启':'Save & restart',
+ 'OTA 固件升级':'OTA update','固件包 · 支持重刷与降级':'Firmware · Reinstall or downgrade',
+ '选择文件':'Choose file','未选择任何文件':'No file selected','上传并升级':'Upload & update',
+ '实体按钮 · S3':'Physical button · S3','实体按钮 S3':'S3 button'
+})
+initLanguage(refreshLanguage)
+function seatName(n){return t(n+' 号位','Seat '+n)}
+function playerCount(n){return t(n+' 人',n+(+n===1?' player':' players'))}
 const fields=[
- ['SPEED','送牌速度 %',1,100],['FEED_MS','送牌时间 ms',20,Number.MAX_SAFE_INTEGER],
- ['BACK_SPEED','退牌速度 %',1,100],['BACK_MS','退牌 ms',0,1000],
- ['LEAD_PCT','提前送牌比例 %',0,200],
- ['PARK','停车角 °',5,175,.5],['TURN_DPS','最高转速 °/s',10,360],
- ['RETURN_DPS','顺序回程 °/s',10,360],
- ['ACCEL_MS','加速时间 ms',0,3000],['DECEL_MS','减速时间 ms',0,3000],['SETTLE_MS','到位等待 ms',0,3000]]
+ ['SPEED','送牌速度 %',1,100,1,'Feed speed'],['FEED_MS','送牌时间 ms',20,Number.MAX_SAFE_INTEGER,1,'Feed time'],
+ ['BACK_SPEED','退牌速度 %',1,100,1,'Reverse speed'],['BACK_MS','退牌 ms',0,1000,1,'Reverse time'],
+ ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
+ ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
+ ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
+ ['ACCEL_MS','加速时间 ms',0,3000,1,'Acceleration'],['DECEL_MS','减速时间 ms',0,3000,1,'Deceleration'],['SETTLE_MS','到位等待 ms',0,3000,1,'Settle time']]
 fields.forEach(([key,title,min,max,step=1],i)=>{
  let limit=key==='FEED_MS'?600:max,unit=title.split(' ').pop()
  $(i<5?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+limit+'" step="'+step+'">')
@@ -235,6 +320,14 @@ fields.forEach(([key,title,min,max,step=1],i)=>{
  r.oninput=()=>{n.value=r.value;leadInfo();changed()}
  n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
 })
+function labelFields(){
+ for(const [key,title,,,,en] of fields){
+  const unit=title.split(' ').pop(),name=t(title.slice(0,-unit.length),en+' ')
+  $(key).previousElementSibling.firstChild.data=name
+  $('r'+key).setAttribute('aria-label',name+unit)
+ }
+}
+labelFields()
 function syncRange(k){
  let r=$('r'+k),n=$(k)
  if(k==='FEED_MS')r.max=Math.max(600,+n.value)
@@ -243,10 +336,10 @@ function syncRange(k){
 function leadInfo(){
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
  const lead=Math.floor(pct.valueAsNumber*ms.valueAsNumber/100)
- $('leadInfo').textContent=!pct.validity.valid?'请输入 0 至 200 的整数':!ms.validity.valid?'请检查送牌时间':lead?'转向时最多提前 '+lead+' ms · '+(lead>ms.valueAsNumber?'可能在到位前送完':'跳过到位等待'):'到位等待后送牌'
+ $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>ms.valueAsNumber?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
 }
 $('LEAD_PCT').oninput=$('FEED_MS').oninput=leadInfo
-for(let i=1;i<=10;i++)$('n').add(new Option(i+' 人',i))
+for(let i=1;i<=10;i++)$('n').add(new Option(playerCount(i),i))
 let s={}, busy=false, online=false, reading=false, dirty=false, halt=false, generation=0, toast, presets={}, initialized=false
 const id=Math.random().toString(36).slice(2)+Date.now()
 function say(msg){clearTimeout(toast);$('msg').textContent=msg;toast=setTimeout(()=>$('msg').textContent='',3900)}
@@ -270,8 +363,8 @@ function drawRing(){
  const a=angles()
  all('.ringrow').forEach((el,i)=>el.classList.toggle('sel',selected===i))
  if(!a.length||a.some(v=>!(v>=0&&v<360)))return
- $('ring-center-main').textContent=selected<0?a.length+' 人':(selected+1)+' 号位'
- $('ring-center-sub').textContent=selected<0?'转盘方向':'转盘 '+a[selected]+'°'
+ $('ring-center-main').textContent=selected<0?playerCount(a.length):seatName((selected+1))
+ $('ring-center-sub').textContent=selected<0?t('转盘方向','Direction'):t('转盘 ','Angle ')+a[selected]+'°'
  let nodes='',labels=''
  a.forEach((v,i)=>{
   let [x,y]=point(v,116),[u,w]=point(v,150),on=selected===i
@@ -311,16 +404,29 @@ dial.onpointerup=dial.onpointercancel=dial.onlostpointercapture=()=>drag=null
 function even(){return Array.from({length:+$('n').value},(_,i)=>Math.round(i*360/+$('n').value))}
 function relative(a){return a.map(v=>Math.round((v-a[0])*2+360)%360)}
 function angles(){return all('#places input').map(x=>x.valueAsNumber)}
+function labelSeats(){
+ const rows=all('.ringrow')
+ if(!rows.length)return
+ $('seatTitle').textContent=t(rows.length+' 人座位',playerCount(rows.length))
+ rows.forEach((row,i)=>{
+  const input=row.querySelector('input')
+  row.querySelector('.grow').textContent=seatName(i+1)
+  input.setAttribute('aria-label',seatName(i+1))
+  if(!i)input.title=t('1 号位跟随停车角','Seat 1 follows the park angle')
+  row.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-label',k?t('增大角度','Increase angle'):t('减小角度','Decrease angle')))
+  $('seatPick').options[i].text=seatName(i+1)
+ })
+}
 function showSeats(a){
- $('seatTitle').textContent=a.length+' 人座位'
+ $('seatTitle').textContent=t(a.length+' 人座位',playerCount(a.length))
  selected=-1
- $('places').innerHTML=a.map((v,i)=>'<div class="ringrow"><span class="num mono">'+(i+1)+'</span><span class="grow">'+(i+1)+' 号位</span><div class="parts"><button class="adjust" data-d="-1" aria-label="减小角度">−</button><input class="field mono" aria-label="'+(i+1)+' 号位" required type="number" min="0" max="359" step="1" value="'+v+'"><button class="adjust" data-d="1" aria-label="增大角度">+</button></div></div>').join('')
+ $('places').innerHTML=a.map((v,i)=>'<div class="ringrow"><span class="num mono">'+(i+1)+'</span><span class="grow">'+seatName(i+1)+'</span><div class="parts"><button class="adjust" data-d="-1" aria-label="减小角度">−</button><input class="field mono" aria-label="'+seatName(i+1)+'" required type="number" min="0" max="359" step="1" value="'+v+'"><button class="adjust" data-d="1" aria-label="增大角度">+</button></div></div>').join('')
  all('.ringrow').forEach((row,i)=>{
   const input=row.querySelector('input')
   if(i===0){
    input.readOnly=true
    row.querySelectorAll('button').forEach(b=>b.hidden=true)
-   input.title='1 号位跟随停车角'
+   input.title=t('1 号位跟随停车角','Seat 1 follows the park angle')
   }
   input.onfocus=input.oninput=()=>{selected=i;drawRing()}
   row.onclick=e=>{
@@ -331,7 +437,8 @@ function showSeats(a){
  })
  drawRing()
  let previousSeat=$('seatPick').value
- $('seatPick').replaceChildren(...a.map((v,i)=>new Option((i+1)+' 号位',i)))
+ $('seatPick').replaceChildren(...a.map((v,i)=>new Option(seatName((i+1)),i)))
+ labelSeats()
  if(previousSeat && +previousSeat<a.length)$('seatPick').value=previousSeat
 }
 function changed(){dirty=true;render()}
@@ -350,14 +457,15 @@ $('even').onclick=()=>{showSeats(even());changed()}
 $('flip').onclick=()=>{showSeats([0,...angles().slice(1).reverse()]);changed()}
 document.addEventListener('input',e=>{if(e.target.type==='number'&&e.target.id!=='batchCount')changed()})
 let piles=null
-const phase={intermission:'加发后等待',idle:'待机',ready:'准备',turn:'转向',feed:'送牌',coast:'制动',reverse:'退牌',align:'转向当前座位',gap:'间隔',park:'回停车位',paused:'已暂停'}
+const phases=()=>({intermission:t('加发后等待','Extra card pause'),idle:t('待机','Idle'),ready:t('准备','Ready'),turn:t('转向','Turning'),feed:t('送牌','Feeding'),coast:t('制动','Braking'),reverse:t('退牌','Reversing'),align:t('转向当前座位','Aligning'),gap:t('间隔','Waiting'),park:t('回停车位','Parking'),paused:t('已暂停','Paused')})
 function render(){
+ const phase=phases()
  const idle=s.state==='idle', ready=online&&!busy&&!s.updating, edit=ready&&idle&&(!s.trial||s.mine), live=edit&&s.live&&!s.trial
- $('connection').textContent=online?'在线 · '+(s.live?'已解锁':s.locked?'已锁定':'模拟'):'设备离线'
- $('state').textContent=(!online?'等待连接':s.updating?'正在重启':s.trial?'试转 '+s.trial[1]+'°':s.stopping?'本张后停止':s.pending?'本张后暂停':s.turning?(s.phase==='feed'?'转向并送牌':s.phase==='coast'?'制动并转向':'退牌并转向'):phase[s.phase]||'待机')+(dirty?' · 未保存':'')
+ $('connection').textContent=online?t('在线 · ','Online · ')+(s.live?t('已解锁','Unlocked'):s.locked?t('已锁定','Locked'):t('模拟','Simulation')):t('设备离线','Offline')
+ $('state').textContent=(!online?t('等待连接','Connecting'):s.updating?t('正在重启','Restarting'):s.trial?t('试转 ','Testing ')+s.trial[1]+'°':s.stopping?t('本张后停止','Stopping after card'):s.pending?t('本张后暂停','Pausing after card'):s.turning?(s.phase==='feed'?t('转向并送牌','Turning + feeding'):s.phase==='coast'?t('制动并转向','Braking + turning'):t('退牌并转向','Reversing + turning')):phase[s.phase]||t('待机','Idle'))+(dirty?t(' · 未保存',' · Unsaved'):'')
  $('abort').hidden=!s.pending
  $('arm').hidden=!!s.pending
- $('arm').textContent=s.live?'锁定':'解锁'
+ $('arm').textContent=s.live?t('锁定','Lock'):t('解锁','Unlock')
  $('arm').disabled=!edit||!!s.trial||(!s.live&&!s.locked)||dirty
  $('stop').disabled=!!s.stopping||!!s.updating||(!s.live&&idle&&!s.trial&&online)
  all('input[type=number],#even,#flip,#n,#patterns,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
@@ -366,7 +474,7 @@ function render(){
  let key=running?'pause':idle?'start':'resume'
  if($('start').dataset.key!==key){
   $('start').dataset.key=key
-  $('start').innerHTML=running?'<svg class="lucide lucide-pause" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect x="14" y="4" width="4" height="16" rx="1" /> <rect x="6" y="4" width="4" height="16" rx="1" /> </svg> 暂停':idle?'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> 开始发牌':'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> 继续'
+  $('start').innerHTML=running?'<svg class="lucide lucide-pause" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect x="14" y="4" width="4" height="16" rx="1" /> <rect x="6" y="4" width="4" height="16" rx="1" /> </svg> '+t('暂停','Pause'):idle?'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> '+t('开始发牌','Deal'):'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> '+t('继续','Resume')
  }
  $('one').disabled=$('batch').disabled=!live||dirty
  $('seatPick').disabled=$('batchCount').disabled=!edit
@@ -380,19 +488,19 @@ function render(){
  $('progress').textContent=done
  $('total').textContent=total
  $('connection').classList.toggle('online',online)
- $('stateMini').textContent=phase[s.phase]||'待机'
+ $('stateMini').textContent=phase[s.phase]||t('待机','Idle')
  $('stop').classList.toggle('is-active',!idle||!!s.trial)
- $('lockHint').textContent=!online?'等待连接':dirty?'设置待保存':s.locked?'当前已锁定，请先解锁':s.trial?'试转中':''
+ $('lockHint').textContent=!online?t('等待连接','Connecting'):dirty?t('设置待保存','Save your changes'):s.locked?t('当前已锁定，请先解锁','Unlock to start'):s.trial?t('试转中','Testing angle'):''
  $('lockHint').hidden=!$('lockHint').textContent
  $('meter').firstElementChild.style.width=(total?Math.min(100,100*done/total):0)+'%'
- const hint={0:'每轮从 1 号位开始',2:'往返轮发 · 换向时同座连发',3:'分散相邻牌 · 每轮每人一张'}[pattern()]
- $('now').textContent=s.probe!=null?'M2 试送':s.trial?'S1 试转':s.batch_seat!=null&&!dirty?(s.batch_seat+1)+' 号位 · '+(idle?'连发完成':s.phase==='park'?'回停车位':s.state==='paused'?'连发暂停':'连续出牌'):s.turning?(s.seat==null?'回停车位':'转向 '+(s.seat+1)+' 号位'):s.seat!=null?'当前 '+(s.seat+1)+' 号位':dirty?'设置待保存':s.single?'单张测试结束':total&&total===done?'本局完成':hint
+ const hint={0:t('每轮从 1 号位开始','Every round starts at seat 1'),2:t('往返轮发 · 换向时同座连发','Reverse each round · Deal twice at each end'),3:t('分散相邻牌 · 每轮每人一张','Separate nearby cards · One per player per round')}[pattern()]
+ $('now').textContent=s.probe!=null?t('M2 试送','M2 test feed'):s.trial?t('S1 试转','S1 test turn'):s.batch_seat!=null&&!dirty?seatName(s.batch_seat+1)+' · '+(idle?t('连发完成','Batch complete'):s.phase==='park'?t('回停车位','Parking'):s.state==='paused'?t('连发暂停','Batch paused'):t('连续出牌','Batch')):s.turning?(s.seat==null?t('回停车位','Parking'):t('转向 ','Turning to ')+seatName((s.seat+1))):s.seat!=null?t('当前 ','Now at ')+seatName((s.seat+1)):dirty?t('设置待保存','Save your changes'):s.single?t('单张测试结束','Single-card test complete'):total&&total===done?t('本局完成','Deal complete'):hint
  if(s.shuffle&&!dirty&&!s.trial&&s.probe==null){
-  $('now').textContent=idle?'洗牌完成':s.phase==='park'?'洗牌 · 回停车位':s.state==='paused'?'洗牌已暂停':'洗牌 · '+(s.seat===0?'1 号位 0°':'2 号位 90°')
+  $('now').textContent=idle?t('洗牌完成','Shuffle complete'):s.phase==='park'?t('洗牌 · 回停车位','Shuffle · Parking'):s.state==='paused'?t('洗牌已暂停','Shuffle paused'):t('洗牌 · ','Shuffle · ')+(s.seat===0?t('1 号位 0°','Pile 1 at 0°'):t('2 号位 90°','Pile 2 at 90°'))
  }else if(s.break_ms){
-  $('now').textContent='首位加发完成 · '+(s.state==='paused'?'已暂停':Math.ceil(s.break_ms/1000)+' 秒后正式发牌')
+  $('now').textContent=t('首位加发完成 · ','Extras dealt · ')+(s.state==='paused'?t('已暂停','Paused'):Math.ceil(s.break_ms/1000)+t(' 秒后正式发牌',' s until dealing begins'))
  }else if(!s.single&&!idle&&!s.trial&&s.probe==null&&s.done<Number($('extra').value)){
-  $('now').textContent='首位加发 · '+s.done+' / '+$('extra').value+' 张'
+  $('now').textContent=t('首位加发 · ','Seat 1 extras · ')+s.done+' / '+$('extra').value+t(' 张',' cards')
  }
  const counts=(!fresh&&!s.trial&&s.tallies)||[]
  const row=$('tallies'), stamp=String(!!s.shuffle)+counts.join(',')
@@ -400,17 +508,31 @@ function render(){
   row.dataset.stamp=stamp
   row.replaceChildren(...counts.map((v,i)=>{
    const el=document.createElement('span'),b=document.createElement('b')
-   b.textContent=v+' 张';el.append(s.shuffle?['1 号位 0°','2 号位 90°'][i]:(i+1)+' 号位',b);return el
+   b.textContent=v+t(' 张',v===1?' card':' cards');el.append(s.shuffle?[t('1 号位 0°','Pile 1 at 0°'),t('2 号位 90°','Pile 2 at 90°')][i]:seatName((i+1)),b);return el
   }))
  }
  $('useButton').checked=!!s.button_enabled
  $('useButton').disabled=!edit||!s.locked
- $('keyStatus').textContent=!online?'离线':!s.button_enabled?'已关闭':s.button==null?'检测中':(s.button?'按下':'松开')+' · 累计 '+s.presses+' 次'+(s.locked?' · 仅检测':'')
- $('safe').textContent=s.live?'请先锁定设备再更改网络或升级。':dirty?'请先保存设置。':'升级期间请保持供电。'
+ $('keyStatus').textContent=!online?t('离线','Offline'):!s.button_enabled?t('已关闭','Off'):s.button==null?t('检测中','Checking'):(s.button?t('按下','Pressed'):t('松开','Released'))+t(' · 累计 ',' · Presses ')+s.presses+t(' 次','')+(s.locked?t(' · 仅检测',' · Test only'):'')
+ $('safe').textContent=s.live?t('请先锁定设备再更改网络或升级。','Lock the device before changing Wi-Fi or updating firmware.'):dirty?t('请先保存设置。','Save your changes first.'):t('升级期间请保持供电。','Keep the power on during the update.')
  $('wifi').disabled=$('ota').disabled=!edit||s.live||dirty
  $('drop').disabled=!online||s.live||!idle||!!s.trial||!!s.updating
  if($('drop').disabled)closeWifi()
- $('ssid').placeholder=s.live?'锁定设备后可扫描':'选择或输入 SSID'
+ $('ssid').placeholder=s.live?t('锁定设备后可扫描','Lock to scan'):t('选择或输入 SSID','Choose or enter an SSID')
+}
+let networkState
+function refreshLanguage(){
+ $('msg').textContent=''
+ for(const opt of $('n').options)opt.text=playerCount(opt.value)
+ labelSeats()
+ drawRing()
+ labelFields()
+ leadInfo()
+ if(networkState)showNetwork(networkState)
+ if(!$('file').files.length)$('fileName').textContent=t('未选择任何文件','No file selected')
+ delete $('start').dataset.key
+ delete $('tallies').dataset.stamp
+ render()
 }
 function receive(r){
  if(r.cfg){
@@ -426,33 +548,57 @@ function receive(r){
   dirty=false;initialized=true
  }
  if(r.network){
-  const net=r.network
-  let boot=$('bootStatus')
-  if(!boot){boot=document.createElement('p');boot.id='bootStatus';$('link').after(boot)}
-  boot.textContent=net.home==='sent'?'开机 · 已发归位指令 S1 '+net.boot_park+'°':net.home==='restart'?'软件重启 · 跳过归位':''
-  $('link').textContent=(net.mode==='ap'?'设备热点':'已连接')+' · '+net.ssid+' · '+r.ip+(net.failed?' · 连接失败，已回退':'')
-  showKnown(net)
-  $('version').textContent='当前版本 '+Math.floor(r.build/10000)+'.'+Math.floor(r.build/100)%100+'.'+r.build%100
-  $('build').textContent=$('version').textContent.split(" ").pop()
+  networkState={network:r.network,build:r.build,ip:r.ip}
+  showNetwork(networkState)
   closeWifi()
   $('ssid').value='';$('pwd').value=''
  }
  s=r;online=true;render()
 }
-const errors={anchor:'1 号位须与停车角一致，请刷新',travel:'该停车角会使其他人数的座位超出行程',order:'座位顺序错误',held:'请先松开 S3 按钮并确认接线',stale:'设备状态已更新，请核对后重试',reload:'固件已变化，请刷新网页',busy:'设备忙，请稍后再试',locked_only:'请在空闲时锁定设备',version:'版本号格式错误',checksum:'文件校验失败，请检查升级包',format:'文件格式不正确',size:'文件大小不符合要求',length:'升级包不完整',wifi:'请检查网络名称和密码长度',io:'设备读写失败',occupied:'其他页面正在试转',center:'请先回停车位',timeout:'连接超时，请检查设备',request:'请求无效'}
-errors.piles='洗牌需要向前转 90°，请将停车角设在 5° 至 130°'
-errors.full='已保存 10 个网络，请先忘记一个网络'
+function showNetwork(r){
+  const net=r.network
+  let boot=$('bootStatus')
+  if(!boot){boot=document.createElement('p');boot.id='bootStatus';$('link').after(boot)}
+  boot.textContent=net.home==='sent'?t('开机 · 已发归位指令 S1 ','Startup · Sent S1 park command at ')+net.boot_park+'°':net.home==='restart'?t('软件重启 · 跳过归位','Software restart · Parking skipped'):''
+  $('link').textContent=(net.mode==='ap'?t('设备热点','Device hotspot'):t('已连接','Connected'))+' · '+net.ssid+' · '+r.ip+(net.failed?t(' · 连接失败，已回退',' · Connection failed, using fallback'):'')
+  showKnown(net)
+  $('version').textContent=t('当前版本 ','Version ')+Math.floor(r.build/10000)+'.'+Math.floor(r.build/100)%100+'.'+r.build%100
+  $('build').textContent=$('version').textContent.split(" ").pop()
+}
+const errors={
+ get anchor(){return t('1 号位须与停车角一致，请刷新','Seat 1 must match the park angle. Refresh the page.')},
+ get travel(){return t('该停车角会使其他人数的座位超出行程','This park angle puts a saved seat outside servo range.')},
+ get order(){return t('座位顺序错误','Check the seat order.')},
+ get held(){return t('请先松开 S3 按钮并确认接线','Release the S3 button and check its wiring.')},
+ get stale(){return t('设备状态已更新，请核对后重试','Device state changed. Check it and try again.')},
+ get reload(){return t('固件已变化，请刷新网页','Firmware changed. Reload the page.')},
+ get busy(){return t('设备忙，请稍后再试','Device busy. Try again shortly.')},
+ get locked_only(){return t('请在空闲时锁定设备','Lock the device while idle.')},
+ get version(){return t('版本号格式错误','Invalid version number.')},
+ get checksum(){return t('文件校验失败，请检查升级包','Checksum failed. Check the firmware file.')},
+ get format(){return t('文件格式不正确','Invalid file format.')},
+ get size(){return t('文件大小不符合要求','Invalid file size.')},
+ get length(){return t('升级包不完整','Incomplete update file.')},
+ get wifi(){return t('请检查网络名称和密码长度','Check the network name and password length.')},
+ get io(){return t('设备读写失败','Device read or write failed.')},
+ get occupied(){return t('其他页面正在试转','Another page is testing the servo.')},
+ get center(){return t('请先回停车位','Return to park first.')},
+ get timeout(){return t('连接超时，请检查设备','Connection timed out. Check the device.')},
+ get request(){return t('请求无效','Invalid request.')},
+ get piles(){return t('洗牌需要向前转 90°，请将停车角设在 5° 至 130°','Shuffle needs a 90° turn. Set the park angle to 5°–130°.')},
+ get full(){return t('已保存 10 个网络，请先忘记一个网络','Ten networks saved. Forget one first.')}
+}
 function askNetwork(mode,ssid,current=false){
  const box=$('forgetBox'),{serial,rev,live}=s,forget=mode==='forget'
  const ending=s.state!=='idle'||!!s.trial||s.probe!=null
- $('forgetName').textContent=(forget?'忘记':'连接')+'“'+ssid+'”？'
- $('forgetInfo').textContent=(ending?'将结束本局或测试，已开始送出的牌会先发完。':'')+(dirty?'未保存的设置将丢失。':'')+(current||!forget?'当前连接将断开。':'')+'设备将'+(live?'锁定并':'')+'重启。没有可用网络时会开启设备热点。'
- $('confirmForget').textContent=forget?'忘记并重启':'重启并连接'
+ $('forgetName').textContent=(forget?t('忘记','Forget'):t('连接','Connect to'))+t('“',' “')+ssid+t('”？','”?')
+ $('forgetInfo').textContent=(ending?t('将结束本局或测试，已开始送出的牌会先发完。','The deal or test will end after any card in progress. '):'')+(dirty?t('未保存的设置将丢失。','Unsaved changes will be lost. '):'')+(current||!forget?t('当前连接将断开。','You will be disconnected. '):'')+t('设备将','The device will ')+(live?t('锁定并','lock and '):'')+t('重启。没有可用网络时会开启设备热点。','restart. Its hotspot will start if no network is available.')
+ $('confirmForget').textContent=forget?t('忘记并重启','Forget & restart'):t('重启并连接','Restart & connect')
  $('confirmForget').classList.toggle('forget',forget)
  $('cancelForget').onclick=()=>box.close()
  $('confirmForget').onclick=()=>{
   box.close()
-  if(!online)return say('设备离线，请检查连接')
+  if(!online)return say(t('设备离线，请检查连接','Device offline. Check the connection.'))
   if(busy||halt||s.updating)return say(errors.busy)
   if(serial!==s.serial||rev!==s.rev||live!==s.live)return say(errors.stale)
   act('wifi',{mode,ssid,relock:!!live})
@@ -461,20 +607,20 @@ function askNetwork(mode,ssid,current=false){
 }
 function showKnown(net){
  const names=net.saved||[]
- $('knownTitle').textContent='已保存 · '+names.length+' / 10'
+ $('knownTitle').textContent=t('已保存 · ','Saved · ')+names.length+' / 10'
  $('known').replaceChildren(...names.map(ssid=>{
   const row=document.createElement('div'),name=document.createElement('b')
   const current=net.mode==='sta'&&net.ssid===ssid
   name.textContent=ssid;row.append(name)
   if(current){
-   const mark=document.createElement('small');mark.textContent='已连接';row.append(mark)
+   const mark=document.createElement('small');mark.textContent=t('已连接','Connected');row.append(mark)
   }else{
-   const join=document.createElement('button');join.textContent='连接'
+   const join=document.createElement('button');join.textContent=t('连接','Connect')
    join.onclick=()=>askNetwork('saved',ssid)
    row.append(join)
   }
   const del=document.createElement('button')
-  del.className='forget';del.textContent='忘记'
+  del.className='forget';del.textContent=t('忘记','Forget')
   del.onclick=()=>askNetwork('forget',ssid,current)
   row.append(del);return row
  }))
@@ -497,7 +643,7 @@ async function poll(){
   let r=await post(initialized?'status':'sync')
   if(stamp!==generation)return
   if(initialized&&(r.rev!==s.rev||r.build!==s.build)){
-   if(dirty)say('设备设置已变化，已重新读取')
+   if(dirty)say(t('设备设置已变化，已重新读取','Settings changed on the device and were reloaded.'))
    r=await post('sync')
   }
   if(stamp===generation)receive(r)
@@ -519,7 +665,7 @@ function openWifi(){
  expandWifi(true)
  if(scanning)return
  $('nearby').replaceChildren()
- $('scanNote').textContent='正在搜索 2.4 GHz 网络…'
+ $('scanNote').textContent=t('正在搜索 2.4 GHz 网络…','Scanning for 2.4 GHz networks…')
  scanning=true
  act('scan')
 }
@@ -550,7 +696,7 @@ $('picker').onkeydown=e=>{
 function listWifi(networks){
  const box=$('nearby')
  box.replaceChildren()
- $('scanNote').textContent=networks.length?'附近的 Wi-Fi · '+networks.length:'未发现网络，可手动输入'
+ $('scanNote').textContent=networks.length?t('附近的 Wi-Fi · ','Nearby networks · ')+networks.length:t('未发现网络，可手动输入','No networks found. Enter an SSID manually.')
  for(const [name,rssi,secure] of networks){
   const btn=document.createElement('button'),label=document.createElement('b'),signal=document.createElement('small')
   btn.id='net'+box.childElementCount
@@ -558,7 +704,7 @@ function listWifi(networks){
   btn.setAttribute('role','option')
   btn.setAttribute('aria-selected','false')
   label.textContent=name
-  signal.textContent=secure?(rssi>=-55?'强':rssi>=-70?'中':'弱')+' · '+rssi+' dBm':'开放网络不支持'
+  signal.textContent=secure?(rssi>=-55?t('强','Strong'):rssi>=-70?t('中','Fair'):t('弱','Weak'))+' · '+rssi+' dBm':t('开放网络不支持','Open networks unsupported')
   btn.append(label,signal)
   btn.disabled=!secure
   btn.onclick=()=>{
@@ -581,7 +727,7 @@ async function act(op,data){
  busy=true;render()
  if(op!=='scan')closeWifi()
  try{
-  if(op==='ota'){$('upload').hidden=false;say('正在上传并校验文件')}
+  if(op==='ota'){$('upload').hidden=false;say(t('正在上传并校验文件','Uploading and verifying file'))}
   if(op==='wifi'&&data.relock&&(s.state!=='idle'||s.trial||s.probe!=null)){
    let result=await post('stop')
    if(stamp!==generation)return
@@ -599,13 +745,13 @@ async function act(op,data){
   if(stamp!==generation)return
   if(op==='scan'){listWifi(r.networks);return}
   if(r.reboot||op==='ota'){
-   halt=true;$('pwd').value=''
+   halt=true;language.disabled=true;$('pwd').value=''
    const el=$('reboot');el.hidden=false
    document.querySelector('.top').hidden=true
    document.querySelector('nav').hidden=true
    all('section').forEach(t=>t.hidden=true)
-   $('connection').textContent='重启中'
-   el.textContent=op==='wifi'?(data.mode==='ap'?'请连接设备热点，打开 192.168.4.1。':'正在重启。可尝试 http://dealer.local 或查看路由器中的地址。无可用网络时请连接设备热点。'):'正在重启，等待设备重新上线。'
+   $('connection').textContent=t('重启中','Restarting')
+   el.textContent=op==='wifi'?(data.mode==='ap'?t('请连接设备热点，打开 192.168.4.1。','Join the device hotspot and open 192.168.4.1.'):t('正在重启。可尝试 http://dealer.local 或查看路由器中的地址。无可用网络时请连接设备热点。','Restarting. Try http://dealer.local or check the address on your router. Join the device hotspot if no network is available.')):t('正在重启，等待设备重新上线。','Restarting. Waiting for the device to reconnect.')
    if(op!=='wifi'){
     const timer=setInterval(async()=>{
      try{let v=await post('sync');if(!v.updating){clearInterval(timer);location.reload()}}catch{}
@@ -614,14 +760,14 @@ async function act(op,data){
    return
   }
   receive(r)
-  if(op==='save')say('设置已保存')
-  if(op==='button')say(s.button_enabled?'实体按钮已启用':'实体按钮已关闭')
-  if(op==='abort')say('已急停')
-  if(op==='stop'&&!r.stopping)say('已停止')
+  if(op==='save')say(t('设置已保存','Settings saved'))
+  if(op==='button')say(s.button_enabled?t('实体按钮已启用','Button enabled'):t('实体按钮已关闭','Button disabled'))
+  if(op==='abort')say(t('已急停','Emergency stop'))
+  if(op==='stop'&&!r.stopping)say(t('已停止','Stopped'))
  }catch(e){
   if(stamp!==generation)return
-  if(op==='scan')$('scanNote').textContent=errors[e.message]||'扫描失败，重新展开可重试'
-  else say(errors[e.message]||'未收到确认，请检查连接')
+  if(op==='scan')$('scanNote').textContent=errors[e.message]||t('扫描失败，重新展开可重试','Scan failed. Reopen to retry.')
+  else say(errors[e.message]||t('未收到确认，请检查连接','No confirmation received. Check the connection.'))
   if(e.message==='stale')initialized=false
   if(!errors[e.message]&&op!=='scan')online=false
  }finally{
@@ -635,21 +781,21 @@ function config(kind){
  const selected=kind==='probe'?fields.slice(0,4):kind==='test'?fields.slice(5):fields
  for(const [key,label] of selected){
   const input=$(key)
-  if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say('请检查'+label+'的取值')
+  if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+$('r'+key).getAttribute('aria-label')+'.'))
   cfg[key]=input.valueAsNumber
  }
  if(kind!=='test')cfg.SPEED=-cfg.SPEED
  if(kind==='save'){
   const a=angles()
-  if(!$('cards').checkValidity())return say('每人张数须为 1 至 54')
-  if(all('#places input').some(x=>!x.checkValidity())||a[0]!==0||a.slice(1).includes(0)||new Set(a).size!==a.length||a.some((v,i)=>i>=2&&(v-a[i-1])*(a[2]-a[1])<=0))return say('2 号起请输入 1 至 359° 的整数，依次增大或减小')
+  if(!$('cards').checkValidity())return say(t('每人张数须为 1 至 54','Enter 1 to 54 cards per player.'))
+  if(all('#places input').some(x=>!x.checkValidity())||a[0]!==0||a.slice(1).includes(0)||new Set(a).size!==a.length||a.some((v,i)=>i>=2&&(v-a[i-1])*(a[2]-a[1])<=0))return say(t('2 号起请输入 1 至 359° 的整数，依次增大或减小','From seat 2 onward, use whole degrees from 1 to 359 in ascending or descending order.'))
   for(let i=0;i<a.length;i++){
    let angle=cfg.PARK+a[i]/2
    if(angle>175)angle-=180
-   if(angle<5||angle>175)return say((i+1)+' 号位超出舵机行程，请调整座位或停车角')
+   if(angle<5||angle>175)return say(seatName(i+1)+t('超出舵机行程，请调整座位或停车角',' is outside servo range. Adjust the seat or park angle.'))
    a[i]=angle
   }
-  if(!$('extra').checkValidity())return say('加发张数须为 0 至 54 的整数')
+  if(!$('extra').checkValidity())return say(t('加发张数须为 0 至 54 的整数','Enter 0 to 54 extra cards as a whole number.'))
   cfg.EXTRA_FIRST=+$('extra').value
   cfg.SEATS=a;cfg.CARDS_EACH=+$('cards').value;cfg.DEAL_MODE=pattern()
  }
@@ -657,8 +803,8 @@ function config(kind){
 }
 all('.save').forEach(b=>b.onclick=()=>{let cfg=config('save');if(cfg)act('save',{cfg})})
 $('arm').onclick=()=>{
- if(s.live){if(confirm('锁定将重启设备，继续吗？'))act('relock')}
- else if(confirm('解锁后 S1 将转至停车角 '+$('PARK').value+'°，请确认转台没有阻挡。'))act('arm')
+ if(s.live){if(confirm(t('锁定将重启设备，继续吗？','Locking restarts the device. Continue?')))act('relock')}
+ else if(confirm(t('解锁后 S1 将转至停车角 ','Unlocking moves S1 to ')+$('PARK').value+t('°，请确认转台没有阻挡。','°. Is the turntable clear?')))act('arm')
 }
 $('stop').onclick=()=>act('stop')
 $('abort').onclick=()=>act('abort')
@@ -667,7 +813,7 @@ $('shuffle').onclick=()=>{if(!piles)return say(errors.piles);act('shuffle')}
 $('one').onclick=()=>act('one',{seat:+$('seatPick').value})
 $('batch').onclick=()=>{
  const count=$('batchCount')
- if(!count.checkValidity())return say('连发张数须为 2 至 162 的整数')
+ if(!count.checkValidity())return say(t('连发张数须为 2 至 162 的整数','Enter a whole number from 2 to 162 for batch size.'))
  act('batch',{seat:+$('seatPick').value,count:count.valueAsNumber})
 }
 $('probe').onclick=()=>{let params=config('probe');if(params)act('probe',{params})}
@@ -677,14 +823,14 @@ $('wifi').onclick=()=>{
  let ssid=$('ssid').value,password=$('pwd').value
  let len=x=>new TextEncoder().encode(x).length
  if(!ssid||len(ssid)>32||len(password)<8||len(password)>63)return say(errors.wifi)
- if(confirm('重启并试连 '+ssid+'？'))act('wifi',{mode:'sta',ssid,password})
+ if(confirm(t('重启并试连 ','Restart and try connecting to ')+ssid+t('？','?')))act('wifi',{mode:'sta',ssid,password})
 }
 $('ota').onclick=()=>{
  let f=$('file').files[0]
- if(!f||!f.name.toLowerCase().endsWith('.dealer')||f.size<=1024||f.size>150000)return say('请选择 .dealer 固件包')
- if(confirm('请确认文件来源可信。安装 '+f.name+' 并重启设备？'))act('ota',f)
+ if(!f||!f.name.toLowerCase().endsWith('.dealer')||f.size<=1024||f.size>150000)return say(t('请选择 .dealer 固件包','Select a .dealer firmware file.'))
+ if(confirm(t('请确认文件来源可信。安装 ','Only use trusted files. Install ')+f.name+t(' 并重启设备？',' and restart the device?')))act('ota',f)
 }
 $('eye').onclick=()=>{$('pwd').type=$('pwd').type==='password'?'text':'password';$('eye').setAttribute('aria-pressed',$('pwd').type==='text')}
-$('file').onchange=()=>{$('fileName').textContent=$('file').files[0]?.name||'未选择任何文件'}
+$('file').onchange=()=>{$('fileName').textContent=$('file').files[0]?.name||t('未选择任何文件','No file selected')}
 render();poll();setInterval(poll,700)
 </script></body></html>
