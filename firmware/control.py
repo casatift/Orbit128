@@ -2,6 +2,13 @@ from dealer import Dealer
 from profiles import apply_idle, values, Profile
 from deal_button import DealButton
 
+DOUBLE_MS = 350
+
+def pile_angles(park):
+    # A 45 degree S1 step moves the table 90 degrees.
+    angles = (park, park + 45)
+    return angles if all(5 <= angle <= 175 for angle in angles) else None
+
 
 class DryBoard:
     button = None
@@ -35,6 +42,8 @@ class Control:
         self.tester = None
         self.updating = False
         self.record_count = 0
+        self.click = None
+        self.shuffling = False
 
     def checkpoint(self):
         d = self.dealer
@@ -61,6 +70,9 @@ class Control:
                       pending=d.pause_pending, serial=self.serial, trial=self.trial,
                       mine=self.tester==client, updating=self.updating, probe=d.probe)
         result['button_enabled'] = self.button_enabled
+        result['shuffle'] = self.shuffling
+        if d.break_ms:
+            result['break_ms'] = max(0,d.delay-self.diff(now,d.since)) if d.phase=='intermission' else d.break_ms
         result['stopping'] = d.stop_pending
         result['can_arm'] = self.can_arm()
         result['button'] = self.key.stable
@@ -91,6 +103,7 @@ class Control:
             result['motor_steps']=self.hw.motor_status()
             result['motor_ticks']=self.hw.ticks
         if full:
+            result['piles'] = pile_angles(self.saved.PARK)
             result['cfg'] = values(self.saved)
             result['presets'] = self.storage.presets
             result['rig'] = 'six'
@@ -101,6 +114,7 @@ class Control:
         self.owner = None
 
     def stop(self, now, immediate=False):
+        self.click = None
         d = self.dealer
         if not immediate and d.state == 'running' and d.phase in ('feed','coast','reverse','align'):
             d.stop_pending = True
@@ -112,8 +126,25 @@ class Control:
         d.event('cancel', now)
         self.restore()
         self.single = False
+        self.shuffling = False
         d.target = self.saved.total()
         d.count = 0
+
+    def begin(self, shuffle, now):
+        d, c = self.dealer, self.saved
+        if shuffle:
+            angles = pile_angles(c.PARK)
+            if not angles:
+                raise ValueError('piles')
+            # The two-seat sequential plan repeats until the original total is reached.
+            config = values(c)
+            config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
+                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS)
+            c = Profile(config)
+        self.single = d.fixed_test = False
+        self.shuffling = shuffle
+        d.cfg, d.target = c, self.saved.total()
+        d.event('short', now)
 
     def act(self, msg, now):
         client, op = msg['id'], msg['op']
@@ -124,6 +155,7 @@ class Control:
             return self.status(client, now, op == 'sync')
         if self.updating:
             raise ValueError('updating')
+        self.click = None
         if op in ('stop','abort'):
             self.stop(now, op=='abort')
             self.serial += 1
@@ -137,12 +169,14 @@ class Control:
         if self.trial and self.tester != client and op != 'center':
             raise ValueError('occupied')
         if op == 'probe' and self.live and d.state == 'idle':
+            self.shuffling = False
             config=values(self.saved)
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
             d.probe_once(Profile(config),now)
             self.owner,self.last=client,now
         elif op == 'test' and self.live and d.state == 'idle':
+            self.shuffling = False
             axis, angle = msg['axis'], msg['angle']
             if axis != 'S1':
                 raise ValueError('axis')
@@ -180,21 +214,21 @@ class Control:
         elif op == 'save' and d.state == 'idle':
             if not isinstance(msg.get('cfg'), dict):
                 raise ValueError('settings')
-            if any(k not in ('SEATS','CARDS_EACH','EXTRA_LAST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
+            if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])
             self.saved = d.cfg
+            self.shuffling = False
             if self.trial:
                 self.center_test(now)
             self.single = False
             self.revision += 1
-        elif op in ('start','one','batch') and d.state == 'idle':
+        elif op in ('start','shuffle','one','batch') and d.state == 'idle':
             if self.allow_arm and not self.live:
                 raise ValueError('locked')
             c = self.saved
-            target = c.total()
             if op in ('one','batch'):
                 i = msg['seat']
                 if type(i) is not int or not 0 <= i < len(c.SEATS):
@@ -203,13 +237,16 @@ class Control:
                 if op == 'batch' and (type(target) is not int or not 2 <= target <= 162):
                     raise ValueError('count')
                 config = values(c)
-                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_LAST=0)
+                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0)
                 c = Profile(config)
                 self.single_seat = i
-            self.single = op != 'start'
-            d.cfg, d.target = c, target
-            d.fixed_test = op == 'batch'
-            d.event('short', now)
+                self.single = True
+                self.shuffling = False
+                d.cfg, d.target = c, target
+                d.fixed_test = op == 'batch'
+                d.event('short', now)
+            else:
+                self.begin(op=='shuffle',now)
             self.owner, self.last = client, now
         elif op == 'pause' and d.state == 'running' and d.phase != 'park':
             d.event('short', now)
@@ -257,17 +294,26 @@ class Control:
                 self.serial += 1
             elif event == 'short' and not d.stop_pending and self.button_start == (d.state, self.serial):
                 if d.state == 'idle':
-                    self.single = False
-                    d.fixed_test = False
-                    d.cfg = self.saved
-                    d.target = d.cfg.total()
-                d.event(event, now)
-                self.owner = None
-                self.serial += 1
-                if d.state == 'idle':
-                    self.restore()
+                    if self.click is None:
+                        self.click = now
+                    else:
+                        self.click = None
+                        if pile_angles(self.saved.PARK):
+                            self.begin(True,now)
+                            self.owner = None
+                            self.serial += 1
+                else:
+                    d.event(event, now)
+                    self.owner = None
+                    self.serial += 1
             if self.key.stable is False and self.key.raw is False:
                 self.button_start = None
+                if self.click is not None and self.diff(now,self.click)>=DOUBLE_MS:
+                    self.click = None
+                    if d.state=='idle':
+                        self.begin(False,now)
+                        self.owner = None
+                        self.serial += 1
         if d.probe is not None and self.diff(now,self.last)>2500:
             self.stop(now, True)
             self.serial+=1
@@ -284,7 +330,7 @@ class Control:
                 self.owner = None
             self.serial += 1
         before = d.state
-        if self.button_start is None or d.phase not in ('ready','turn'):
+        if self.button_start is None or d.phase not in ('ready','turn','intermission'):
             d.tick(now)
         if d.stop_pending and (d.state != 'running' or d.phase == 'park'):
             self.stop(now, True)

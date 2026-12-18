@@ -5,7 +5,7 @@ from dealer import validate, SPREAD
 DEFAULTS = dict(SEATS=(10,40,70,100,130,160), CARDS_EACH=1,
                 SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70,
                 PARK=10, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
-                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_LAST=0)
+                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
 MAX_BYTES = 1536
@@ -31,7 +31,7 @@ def values(cfg):
 
 class Profile:
     def total(self):
-        return len(self.SEATS) * self.CARDS_EACH + self.EXTRA_LAST
+        return len(self.SEATS) * self.CARDS_EACH + self.EXTRA_FIRST
 
     def __init__(self, data):
         if set(data) != set(FIELDS):
@@ -116,7 +116,7 @@ class Storage:
                 return False
             presets=data.pop('presets',{})
             saved = presets.get(str(len(data['SEATS'])), [])
-            data['EXTRA_LAST'] = saved[2] if len(saved)>2 else 0
+            data['EXTRA_FIRST'] = saved[2] if len(saved)>2 else 0
             if version == 1:
                 data['PARK'] = 10
                 data['SEATS'] = anchored(data['SEATS'], 10)
@@ -152,16 +152,16 @@ class Storage:
 
     def load(self):
         _, _, cfg, self.presets = self.latest()
-        self.presets[str(len(cfg.SEATS))]=[cfg.SEATS,cfg.CARDS_EACH,cfg.EXTRA_LAST]
+        self.presets[str(len(cfg.SEATS))]=[cfg.SEATS,cfg.CARDS_EACH,cfg.EXTRA_FIRST]
         return cfg
 
     def save(self, changes):
         seq, key, current, presets = self.latest()
         data = values(current)
         data.update(changes)
-        if 'EXTRA_LAST' not in changes and 'SEATS' in changes and len(data['SEATS']) != len(current.SEATS):
+        if 'EXTRA_FIRST' not in changes and 'SEATS' in changes and len(data['SEATS']) != len(current.SEATS):
             saved = presets.get(str(len(data['SEATS'])), [])
-            data['EXTRA_LAST'] = saved[2] if len(saved)>2 else 0
+            data['EXTRA_FIRST'] = saved[2] if len(saved)>2 else 0
         if 'SEATS' not in changes and 'PARK' in changes:
             data['SEATS'] = anchored(current.SEATS, data['PARK'])
         cfg = Profile(data)
@@ -171,9 +171,9 @@ class Storage:
             return current
         dest = KEYS[1] if key == KEYS[0] else KEYS[0]
         for p in (current,cfg):
-            presets[str(len(p.SEATS))]=[p.SEATS,p.CARDS_EACH,p.EXTRA_LAST]
+            presets[str(len(p.SEATS))]=[p.SEATS,p.CARDS_EACH,p.EXTRA_FIRST]
         data=values(cfg)
-        del data['EXTRA_LAST']
+        del data['EXTRA_FIRST']
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)

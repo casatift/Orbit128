@@ -10,7 +10,7 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=[current,...['020131','020130'].filter(v=>v!==current)]
+const builds=[current,...['020132','020131','020130'].filter(v=>v!==current)]
 function archived(ver,build){
  const pkg=read('docs/Orbit128-'+ver+'.dealer')
  const body=pkg.subarray(0,-32)

@@ -42,6 +42,9 @@ h2+.rows{margin-top:14px}
 input[type=number]{text-align:right;font-size:13px}
 .parts{gap:6px}
 .parts button{width:32px;height:32px;padding:0}
+#deal .actions{gap:6px}
+#deal .actions button{padding:0 10px}
+@media(max-width:365px){#deal .actions button{padding:0 5px;gap:3px;font-size:12px}}
 #cards,#extra{width:56px;text-align:center}
 #patterns{background:#f7f7f5;border:1px solid #e8e8e4;padding:4px;border-radius:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px}
 #patterns label{position:relative;text-align:center}
@@ -156,11 +159,11 @@ progress{width:100%;height:5px;accent-color:#141413}
 <div><h2>本局设置</h2><div class="rows">
 <label class="setting">人数<select class="field mono" id="n"></select></label>
 <div class="setting"><label for="cards">每人张数</label><div class="parts"><button class="adjust" data-d="-1" aria-label="减少张数">−</button><input id="cards" class="field mono" type="number" min="1" max="54" required><button class="adjust" data-d="1" aria-label="增加张数">+</button></div></div>
-<div class="setting"><label for="extra" id="extraLabel">末位加发</label><div class="parts"><button class="adjust" data-d="-1" aria-label="减少加发张数">−</button><input id="extra" class="field mono" type="number" min="0" max="54" value="0" required><button class="adjust" data-d="1" aria-label="增加加发张数">+</button></div></div>
+<div class="setting"><label for="extra" id="extraLabel">首位加发</label><div class="parts"><button class="adjust" data-d="-1" aria-label="减少加发张数">−</button><input id="extra" class="field mono" type="number" min="0" max="54" value="0" required><button class="adjust" data-d="1" aria-label="增加加发张数">+</button></div></div>
 <div class="setting" style="display:block;padding-top:16px">发牌模式
 <fieldset id="patterns" aria-label="发牌模式"><label><input name="pattern" type="radio" value="0" checked><span>顺序发牌</span></label><label><input name="pattern" type="radio" value="2" ><span>往返发牌</span></label><label><input name="pattern" type="radio" value="3" ><span>分散发牌</span></label></fieldset>
 </div></div></div>
-<div><div class="actions"><button class="save">保存设置</button><button id="start" class="btn-primary grow" disabled>开始发牌</button></div>
+<div><div class="actions"><button class="save">保存设置</button><button id="shuffle" disabled><svg class="lucide lucide-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 14 4 4-4 4M18 2l4 4-4 4M2 18h1.973a4 4 0 0 0 3.3-1.739l5.454-8.522A4 4 0 0 1 16.027 6H22M2 6h1.972a4 4 0 0 1 3.312 1.758L8 9m8 9h6m-10-3 1 1.3a4 4 0 0 0 3 1.7"/></svg>洗牌</button><button id="start" class="btn-primary grow" disabled>开始发牌</button></div>
 <p class="help" id="lockHint"></p></div></article>
 <div class="stack"><article class="surface-card stack" style="gap:16px">
 <div class="row"><h2>发牌进度</h2><span id="stateMini"></span></div>
@@ -346,7 +349,8 @@ $('n').onchange=()=>{
 $('even').onclick=()=>{showSeats(even());changed()}
 $('flip').onclick=()=>{showSeats([0,...angles().slice(1).reverse()]);changed()}
 document.addEventListener('input',e=>{if(e.target.type==='number'&&e.target.id!=='batchCount')changed()})
-const phase={idle:'待机',ready:'准备',turn:'转向',feed:'送牌',coast:'制动',reverse:'退牌',align:'转向当前座位',gap:'间隔',park:'回停车位',paused:'已暂停'}
+let piles=null
+const phase={intermission:'加发后等待',idle:'待机',ready:'准备',turn:'转向',feed:'送牌',coast:'制动',reverse:'退牌',align:'转向当前座位',gap:'间隔',park:'回停车位',paused:'已暂停'}
 function render(){
  const idle=s.state==='idle', ready=online&&!busy&&!s.updating, edit=ready&&idle&&(!s.trial||s.mine), live=edit&&s.live&&!s.trial
  $('connection').textContent=online?'在线 · '+(s.live?'已解锁':s.locked?'已锁定':'模拟'):'设备离线'
@@ -371,7 +375,7 @@ function render(){
  $('test').disabled=!edit||!s.live
  $('center').disabled=!ready||!idle||!s.live
  let fresh=idle&&(dirty||(s.single&&s.batch_seat==null))
- $('extraLabel').textContent=($('n').value||'末')+' 号位加发'
+ $('shuffle').disabled=!live||dirty
  let total=fresh?(+$('n').value*+$('cards').value+ +$('extra').value||0):s.total||0,done=fresh?0:s.done||0
  $('progress').textContent=done
  $('total').textContent=total
@@ -383,16 +387,20 @@ function render(){
  $('meter').firstElementChild.style.width=(total?Math.min(100,100*done/total):0)+'%'
  const hint={0:'每轮从 1 号位开始',2:'往返轮发 · 换向时同座连发',3:'分散相邻牌 · 每轮每人一张'}[pattern()]
  $('now').textContent=s.probe!=null?'M2 试送':s.trial?'S1 试转':s.batch_seat!=null&&!dirty?(s.batch_seat+1)+' 号位 · '+(idle?'连发完成':s.phase==='park'?'回停车位':s.state==='paused'?'连发暂停':'连续出牌'):s.turning?(s.seat==null?'回停车位':'转向 '+(s.seat+1)+' 号位'):s.seat!=null?'当前 '+(s.seat+1)+' 号位':dirty?'设置待保存':s.single?'单张测试结束':total&&total===done?'本局完成':hint
- if(!s.single&&!idle&&!s.trial&&s.probe==null&&s.phase!=='park'&&s.done>=total-Number($('extra').value)){
-  $('now').textContent=$('n').value+' 号位加发 · '+(s.done-total+Number($('extra').value))+' / '+$('extra').value+' 张'
+ if(s.shuffle&&!dirty&&!s.trial&&s.probe==null){
+  $('now').textContent=idle?'洗牌完成':s.phase==='park'?'洗牌 · 回停车位':s.state==='paused'?'洗牌已暂停':'洗牌 · '+(s.seat===0?'1 号位 0°':'2 号位 90°')
+ }else if(s.break_ms){
+  $('now').textContent='首位加发完成 · '+(s.state==='paused'?'已暂停':Math.ceil(s.break_ms/1000)+' 秒后正式发牌')
+ }else if(!s.single&&!idle&&!s.trial&&s.probe==null&&s.done<Number($('extra').value)){
+  $('now').textContent='首位加发 · '+s.done+' / '+$('extra').value+' 张'
  }
  const counts=(!fresh&&!s.trial&&s.tallies)||[]
- const row=$('tallies'), stamp=counts.join(',')
+ const row=$('tallies'), stamp=String(!!s.shuffle)+counts.join(',')
  if(row.dataset.stamp!==stamp){
   row.dataset.stamp=stamp
   row.replaceChildren(...counts.map((v,i)=>{
    const el=document.createElement('span'),b=document.createElement('b')
-   b.textContent=v+' 张';el.append((i+1)+' 号位',b);return el
+   b.textContent=v+' 张';el.append(s.shuffle?['1 号位 0°','2 号位 90°'][i]:(i+1)+' 号位',b);return el
   }))
  }
  $('useButton').checked=!!s.button_enabled
@@ -407,13 +415,14 @@ function render(){
 function receive(r){
  if(r.cfg){
   if(r.rig!=='six'){halt=true;throw Error('reload')}
+  piles=r.piles
   presets=r.presets
   document.querySelector('#patterns input[value="'+(r.cfg.DEAL_MODE||0)+'"]').checked=true
-  if(!('EXTRA_LAST' in r.cfg))throw Error('reload')
+  if(!('EXTRA_FIRST' in r.cfg))throw Error('reload')
   fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):r.cfg[key])
   fields.forEach(([key])=>syncRange(key))
   leadInfo()
-  $('n').value=r.cfg.SEATS.length;$('cards').value=r.cfg.CARDS_EACH;$('extra').value=r.cfg.EXTRA_LAST;showSeats(relative(r.cfg.SEATS))
+  $('n').value=r.cfg.SEATS.length;$('cards').value=r.cfg.CARDS_EACH;$('extra').value=r.cfg.EXTRA_FIRST;showSeats(relative(r.cfg.SEATS))
   dirty=false;initialized=true
  }
  if(r.network){
@@ -431,6 +440,7 @@ function receive(r){
  s=r;online=true;render()
 }
 const errors={anchor:'1 号位须与停车角一致，请刷新',travel:'该停车角会使其他人数的座位超出行程',order:'座位顺序错误',held:'请先松开 S3 按钮并确认接线',stale:'设备状态已更新，请核对后重试',reload:'固件已变化，请刷新网页',busy:'设备忙，请稍后再试',locked_only:'请在空闲时锁定设备',version:'版本号格式错误',checksum:'文件校验失败，请检查升级包',format:'文件格式不正确',size:'文件大小不符合要求',length:'升级包不完整',wifi:'请检查网络名称和密码长度',io:'设备读写失败',occupied:'其他页面正在试转',center:'请先回停车位',timeout:'连接超时，请检查设备',request:'请求无效'}
+errors.piles='洗牌需要向前转 90°，请将停车角设在 5° 至 130°'
 errors.full='已保存 10 个网络，请先忘记一个网络'
 function askNetwork(mode,ssid,current=false){
  const box=$('forgetBox'),{serial,rev,live}=s,forget=mode==='forget'
@@ -640,7 +650,7 @@ function config(kind){
    a[i]=angle
   }
   if(!$('extra').checkValidity())return say('加发张数须为 0 至 54 的整数')
-  cfg.EXTRA_LAST=+$('extra').value
+  cfg.EXTRA_FIRST=+$('extra').value
   cfg.SEATS=a;cfg.CARDS_EACH=+$('cards').value;cfg.DEAL_MODE=pattern()
  }
  return cfg
@@ -653,6 +663,7 @@ $('arm').onclick=()=>{
 $('stop').onclick=()=>act('stop')
 $('abort').onclick=()=>act('abort')
 $('start').onclick=()=>act($('start').dataset.key)
+$('shuffle').onclick=()=>{if(!piles)return say(errors.piles);act('shuffle')}
 $('one').onclick=()=>act('one',{seat:+$('seatPick').value})
 $('batch').onclick=()=>{
  const count=$('batchCount')

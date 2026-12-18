@@ -3,6 +3,7 @@ from deal_button import command
 
 CARD_GAP_MS = 350
 REVERSAL_GAP_MS = 60
+FIRST_WAIT_MS = 3000
 
 
 SEQUENTIAL, RETURN, SPREAD = 0, 2, 3
@@ -50,7 +51,7 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
-    if type(c.EXTRA_LAST) is not int or not 0 <= c.EXTRA_LAST <= 54:
+    if type(c.EXTRA_FIRST) is not int or not 0 <= c.EXTRA_FIRST <= 54:
         raise ValueError('extra')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
         raise ValueError('lead')
@@ -94,6 +95,7 @@ class Dealer:
         self.lead_ms = 0
         self.aiming = False
         self.stop_pending = False
+        self.break_ms = 0
 
     def move(self, target, now, wrap=False):
         # PG001 has no position feedback. Start at the last commanded angle.
@@ -169,6 +171,7 @@ class Dealer:
 
     def wraps(self, index):
         n = len(self.cfg.SEATS)
+        index -= self.cfg.EXTRA_FIRST
         return (self.cfg.DEAL_MODE == SEQUENTIAL and n > 1 and
                 0 < index < n * self.cfg.CARDS_EACH and index % n == 0)
 
@@ -185,6 +188,7 @@ class Dealer:
     def event(self, event, now):
         action = command(event, self.state, True)
         if action == 'stop':
+            self.break_ms = 0
             self.tallies = None
             self.io.brake()
             self.fixed_test = False
@@ -195,23 +199,27 @@ class Dealer:
             self.state = self.phase = 'idle'
         elif action in ('start', 'resume'):
             if action == 'start':
+                self.break_ms = 0
                 self.count = 0
                 self.order = seat_order(self.cfg.SEATS, self.cfg.CARDS_EACH, self.cfg.DEAL_MODE)
-                if self.cfg.EXTRA_LAST:
+                if self.cfg.EXTRA_FIRST:
                     n = len(self.cfg.SEATS)
                     normal = n * self.cfg.CARDS_EACH
-                    plan = bytearray(normal + self.cfg.EXTRA_LAST)
+                    plan = bytearray(normal + self.cfg.EXTRA_FIRST)
                     for i in range(normal):
-                        plan[i] = self.order[i % len(self.order)]
-                    for i in range(normal, len(plan)):
-                        plan[i] = n - 1
+                        plan[i+self.cfg.EXTRA_FIRST] = self.order[i % len(self.order)]
                     self.order = plan
                 self.tallies = [0] * len(self.cfg.SEATS)
             self.state = 'running'
             self.pause_pending = False
-            self.wait('ready', now, 0)
+            if self.break_ms:
+                self.wait('intermission', now, self.break_ms)
+            else:
+                self.wait('ready', now, 0)
         elif action == 'pause':
-            if self.phase in ('ready', 'turn'):
+            if self.phase in ('ready', 'turn', 'intermission'):
+                if self.phase == 'intermission':
+                    self.break_ms = max(0, self.delay-self.diff(now,self.since))
                 self.moving = False
                 self.state = self.phase = 'paused'
             elif self.phase != 'park':
@@ -228,7 +236,7 @@ class Dealer:
     def next_position(self, now):
         if self.probe is not None:
             return
-        if self.fixed_test or self.stop_pending:
+        if self.fixed_test or self.stop_pending or self.count+1 == self.cfg.EXTRA_FIRST:
             self.arrived = now
             return
         if self.count + 1 >= self.target:
@@ -242,6 +250,11 @@ class Dealer:
         if self.state != 'running':
             return
         p, c, io = self.phase, self.cfg, self.io
+        if p == 'intermission':
+            if self.diff(now,self.since) >= self.delay:
+                self.break_ms = 0
+                self.wait('ready', now, 0)
+            return
         if p == 'align':
             if self.advance(now):
                 self.aiming = False
@@ -309,6 +322,8 @@ class Dealer:
             return
         self.tallies[self.order[self.count % len(self.order)]] += 1
         self.count += 1
+        if self.count == self.cfg.EXTRA_FIRST:
+            self.break_ms = FIRST_WAIT_MS
         self.last_card = now if motor_done is None else motor_done
         if self.count >= self.target:
             self.pause_pending = False
@@ -320,5 +335,7 @@ class Dealer:
         elif self.pause_pending:
             self.pause_pending = False
             self.state = self.phase = 'paused'
+        elif self.break_ms:
+            self.wait('intermission',now,self.break_ms)
         else:
             self.wait('turn', self.arrived, self.cfg.SETTLE_MS)
