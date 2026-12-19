@@ -8,8 +8,9 @@ build=int((root/'firmware/build.txt').read_text())
 version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
            EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
-           PARK=10, TURN_DPS=90, RETURN_DPS=90, ACCEL_MS=200, DECEL_MS=200,
-           SETTLE_MS=100, SEATS=[10,55,100,145], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
+           FADE_START=50, FADE_PCT=10,
+           PARK=15, TURN_DPS=90, RETURN_DPS=150, ACCEL_MS=200, DECEL_MS=200,
+           SETTLE_MS=100, SEATS=[15,60,105,150], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
 
 def check_layout(p):
     assert p.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
@@ -35,10 +36,10 @@ def check(browser, site, languages, expected, width):
             assert args['cycle'] and args['standby']==3 and args['sleep']==127
             status['power']=[3,127]
         data=dict(build=build,state='idle',phase='idle',locked=True,rig='six',rev=1,
-                  total=55,ip='192.0.2.1',done=0,tallies=[0]*4,piles=[10,55])
+                  total=55,ip='192.0.2.1',done=0,tallies=[0]*4,piles=[15,60])
         if op=='sync':
             data.update(cfg=cfg,presets={},network=dict(ssid='Demo',mode='sta',
-                        saved=['Demo','Lab'],boot_park=10,home='sent'))
+                        saved=['Demo','Lab'],boot_park=15,home='sent'))
         data.update(status)
         req.fulfill(json=data)
     page.route('https://orbit.test/**',route)
@@ -52,6 +53,7 @@ def check(browser, site, languages, expected, width):
     assert lang.input_value()=='zh'
     if site=='firmware':
         page.wait_for_selector('#places input',state='attached')
+        assert page.locator('#n option').count()==8
         page.fill('#cards','19')
         page.select_option('#seatPick','2')
         page.click('[data-tab=device]')
@@ -79,6 +81,9 @@ def check(browser, site, languages, expected, width):
                 page.click('#savePower')
                 page.wait_for_function('s.power[1]===127')
             if tab=='tune':
+                page.fill('#SEQ_OFFSET','-10')
+                assert 'S1 opening 10° · Fast return 5°' in page.inner_text('#offsetInfo')
+                assert '390 → 351 ms' in page.inner_text('#fadeInfo')
                 assert page.input_value('#BRAKE_MS')=='60'
                 assert page.input_value('#RETURN_DELAY_MS')=='0'
         page.reload()
@@ -99,10 +104,10 @@ def check(browser, site, languages, expected, width):
     else:
         assert page.input_value('#version')==version
         assert version+'.dealer' in page.get_attribute('#download','href')
-        page.select_option('#version','v2.1.36')
+        page.select_option('#version','v2.1.42')
         lang.select_option('en')
-        assert page.input_value('#version')=='v2.1.36'
-        assert 'v2.1.36.dealer' in page.get_attribute('#download','href')
+        assert page.input_value('#version')=='v2.1.42'
+        assert 'v2.1.42.dealer' in page.get_attribute('#download','href')
         assert not re.search(r'[\u4e00-\u9fff]',page.inner_text('body').replace('中文',''))
         check_layout(page)
     lang.select_option('auto')

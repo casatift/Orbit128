@@ -21,10 +21,10 @@ def pulse(angle):
 
 
 class Board:
-    def __init__(self, c, button=None):
+    def __init__(self, start_angle, button=None):
         self.motors = MotorsController()
         self.brake()
-        self.s1 = PWM(Pin(3), freq=50, duty_ns=pulse(c.PARK))
+        self.s1 = PWM(Pin(3), freq=50, duty_ns=pulse(start_angle))
         self.button = button
         self.ticks = 0
         self.timer = Timer(0)

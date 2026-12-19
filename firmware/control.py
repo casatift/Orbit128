@@ -35,7 +35,7 @@ class Control:
         self.dealer = Dealer(hw, self.saved, diff)
         self.key, self.button_start = DealButton(diff), None
         self.presses = 0
-        self.owner, self.last, self.single = None, 0, False
+        self.probe_owner, self.last_probe, self.single = None, 0, False
         self.revision = 0
         self.serial = 0
         self.trial = None
@@ -46,15 +46,18 @@ class Control:
         self.shuffling = False
         self.power = storage.power()
         self.quiet = False
+        self.outputs_idle = False
         self.idle_at = None
         self.unlock_at = None
         self.wifi_pm = None
 
-    def active(self, now):
+    def active(self, now, motion=False):
         self.idle_at = now
+        # Saving settings must not reapply the servo signal after standby.
+        if motion and self.outputs_idle:
+            self.hw.standby(False, self.dealer.position)
+            self.outputs_idle = False
         if self.quiet:
-            if self.live:
-                self.hw.standby(False, self.dealer.position)
             if self.wifi_pm:
                 self.wifi_pm(False)
             self.quiet = False
@@ -71,8 +74,9 @@ class Control:
         if sleep and minutes>=sleep and not busy:
             return True
         if standby and minutes>=standby and not self.quiet:
-            if self.live:
+            if self.live and not self.outputs_idle:
                 self.hw.standby(True, d.position)
+                self.outputs_idle = True
             if self.wifi_pm:
                 self.wifi_pm(True)
             self.quiet = True
@@ -81,8 +85,9 @@ class Control:
     def arm(self, now):
         from board import Board
         self.active(now)
-        self.hw = self.dealer.io = Board(self.saved, self.hw.button if self.button_enabled else None)
-        self.dealer.position = self.saved.PARK
+        start = self.storage.previous_angle(self.saved.PARK)
+        self.hw = self.dealer.io = Board(start, self.hw.button if self.button_enabled else None)
+        self.dealer.home(start, now)
         self.live = True
 
     def checkpoint(self):
@@ -100,8 +105,8 @@ class Control:
                      (self.key.stable is False and self.hw.button.value() == 1)))
 
     def status(self, client, now, full=False):
-        if self.owner == client:
-            self.last = now
+        if self.probe_owner == client:
+            self.last_probe = now
         if self.tester == client:
             self.trial_at = now
         d = self.dealer
@@ -153,7 +158,7 @@ class Control:
 
     def restore(self):
         self.dealer.cfg = self.saved
-        self.owner = None
+        self.probe_owner = None
 
     def stop(self, now, immediate=False):
         self.click = None
@@ -173,7 +178,6 @@ class Control:
         d.count = 0
 
     def begin(self, shuffle, now):
-        self.active(now)
         d, c = self.dealer, self.saved
         if shuffle:
             angles = pile_angles(c.PARK)
@@ -184,6 +188,7 @@ class Control:
             config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
                           DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0)
             c = Profile(config)
+        self.active(now, motion=True)
         self.single = d.fixed_test = False
         self.shuffling = shuffle
         d.cfg, d.target = c, self.saved.total()
@@ -212,16 +217,16 @@ class Control:
             raise ValueError('center')
         if self.trial and self.tester != client and op != 'center':
             raise ValueError('occupied')
-        if op in ('save','button','power','one','batch','probe','test','center'):
-            self.active(now)
         if op == 'probe' and self.live and d.state == 'idle':
             self.shuffling = False
             config=values(self.saved)
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
             config['BRAKE_MS']=msg['params'].get('BRAKE_MS',config['BRAKE_MS'])
-            d.probe_once(Profile(config),now)
-            self.owner,self.last=client,now
+            cfg = Profile(config)
+            self.active(now, motion=True)
+            d.probe_once(cfg,now)
+            self.probe_owner,self.last_probe=client,now
         elif op == 'test' and self.live and d.state == 'idle':
             self.shuffling = False
             axis, angle = msg['axis'], msg['angle']
@@ -232,22 +237,26 @@ class Control:
             for field in ('TURN_DPS','ACCEL_MS','DECEL_MS','SETTLE_MS'):
                 config[field]=msg.get('params',{}).get(field,config[field])
             d.cfg=Profile(config)
+            self.active(now, motion=True)
             d.move(angle,now)
             self.trial = (axis, angle)
             self.tester, self.trial_at = client, now
         elif op == 'center' and self.live and d.state == 'idle':
+            self.active(now, motion=True)
             self.center_test(now)
         elif op == 'power' and d.state=='idle' and not self.trial:
             if msg['sleep'] and not self.button_enabled and msg.get('cycle') is not True:
                 raise ValueError('cycle')
             self.storage.save_power(msg['standby'],msg['sleep'])
             self.power = self.storage.power()
+            self.active(now)
         elif op == 'button':
             if self.live or d.state != 'idle':
                 raise ValueError('locked_only')
             enabled = msg.get('enabled')
             if type(enabled) is not bool:
                 raise ValueError('settings')
+            self.active(now)
             if enabled != self.button_enabled:
                 from board import button_input
                 pin = button_input() if enabled else None
@@ -269,10 +278,12 @@ class Control:
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
-                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS')
+                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS',
+                             'FADE_START','FADE_PCT')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])
+            self.active(now)
             self.saved = d.cfg
             self.shuffling = False
             if self.trial:
@@ -295,6 +306,7 @@ class Control:
                 if op == 'one':
                     config.update(EDGE_FEED=0,EDGE_BACK=0)
                 c = Profile(config)
+                self.active(now, motion=True)
                 self.single_seat = i
                 self.single = True
                 self.shuffling = False
@@ -303,12 +315,10 @@ class Control:
                 d.event('short', now)
             else:
                 self.begin(op=='shuffle',now)
-            self.owner, self.last = client, now
         elif op == 'pause' and d.state == 'running' and d.phase != 'park':
             d.event('short', now)
         elif op == 'resume' and d.state == 'paused':
             d.event('short', now)
-            self.owner, self.last = client, now
         else:
             raise ValueError('busy')
         self.serial += 1
@@ -366,11 +376,9 @@ class Control:
                         self.click = None
                         if pile_angles(self.saved.PARK):
                             self.begin(True,now)
-                            self.owner = None
                             self.serial += 1
                 else:
                     d.event(event, now)
-                    self.owner = None
                     self.serial += 1
             if self.key.stable is False and self.key.raw is False:
                 self.button_start = None
@@ -378,23 +386,12 @@ class Control:
                     self.click = None
                     if d.state=='idle':
                         self.begin(False,now)
-                        self.owner = None
                         self.serial += 1
-        if d.probe is not None and self.diff(now,self.last)>2500:
+        # Only a live calibration feed requires a browser heartbeat.
+        if d.probe is not None and self.diff(now,self.last_probe)>2500:
             self.stop(now, True)
             self.serial+=1
             return
-        if (self.owner and d.probe is None and d.phase=='feed' and
-                d.delay>1000 and self.diff(now,self.last)>5000):
-            self.stop(now, True)
-            self.serial+=1
-            return
-        if (self.owner and d.state == 'running' and d.phase!='park' and not d.pause_pending and
-                self.diff(now,self.last) > 5000):
-            d.event('short', now)
-            if not d.pause_pending:
-                self.owner = None
-            self.serial += 1
         before = d.state
         if self.button_start is None or d.phase not in ('ready','turn','intermission'):
             d.tick(now)
@@ -403,4 +400,5 @@ class Control:
         if d.state != before:
             self.serial += 1
             if d.state == 'idle':
+                self.idle_at = now
                 self.restore()

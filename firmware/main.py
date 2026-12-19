@@ -10,10 +10,69 @@ import board
 import machine
 from profiles import Storage
 from control import Control, DryBoard
+from dealer import home_angles, HOME_FRAME_MS
 from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi
 
 # OTA keeps the original device settings.py, including its old AP key.
 AP_PASSWORD = '88888888'
+
+
+class Diagnostics:
+    def __init__(self, start, radio, station):
+        self.last = start
+        self.radio = radio
+        self.station = station
+        self.ms = self.drops = self.errors = 0
+        self.down = self.signal = None
+        self.next_signal = 0
+        self.log = []
+        self.pm = None
+        self.reset = machine.reset_cause()
+        self.reason = 'UNKNOWN'
+        for name in ('PWRON','HARD','WDT','DEEPSLEEP','SOFT','BROWN_OUT'):
+            if getattr(machine,name+'_RESET',None) == self.reset:
+                self.reason = name
+                break
+
+    def sample(self, now):
+        elapsed = time.ticks_diff(now,self.last)
+        if elapsed < 500:
+            return
+        self.last = now
+        self.ms += elapsed
+        if not self.station:
+            return
+        try:
+            if not self.radio.isconnected():
+                if self.down is None:
+                    self.down = self.ms
+                    self.drops += 1
+                    self.log.append([self.ms,None,self.signal,self.radio_status()])
+                    if len(self.log)>6:
+                        self.log.pop(0)
+                    self.signal = None
+                return
+            if self.down is not None:
+                self.log[-1][1] = self.ms-self.down
+                self.down = None
+                self.next_signal = self.ms
+            if self.ms >= self.next_signal:
+                self.next_signal = self.ms+5000
+                self.signal = None
+                self.signal = self.radio.status('rssi')
+        except (OSError, ValueError, RuntimeError, TypeError, AttributeError):
+            self.errors += 1
+
+    def radio_status(self):
+        try:
+            return self.radio.status()
+        except (OSError, ValueError, RuntimeError, TypeError, AttributeError):
+            return None
+
+    def report(self):
+        return dict(ms=self.ms, reset=self.reset, reason=self.reason, pm=self.pm,
+                    mem=gc.mem_free(), rssi=self.signal, errors=self.errors,
+                    drops=self.drops if self.station else None, log=self.log)
 
 
 def access_point():
@@ -148,10 +207,8 @@ def power_on_home(store, park):
     time.sleep_ms(3000)
     pwm = machine.PWM(machine.Pin(3), freq=50, duty_ns=board.pulse(angle))
     try:
-        # At 50 Hz a 0.9 degree step corresponds to 45 servo degrees/s.
-        while angle != park:
-            time.sleep_ms(20)
-            angle = min(park, angle+.9) if angle < park else max(park, angle-.9)
+        for angle in home_angles(angle, park):
+            time.sleep_ms(HOME_FRAME_MS)
             pwm.duty_ns(board.pulse(angle))
         time.sleep_ms(500)
     finally:
@@ -176,7 +233,7 @@ def wait_for_key(pin):
 
 
 def offline(app, radio):
-    if app.live and not app.quiet:
+    if app.live and not app.outputs_idle:
         app.hw.standby(True,app.dealer.position)
     app.hw.brake()
     marker = b'orbit-web'
@@ -193,6 +250,7 @@ def offline(app, radio):
 
 
 async def run():
+    start = time.ticks_ms()
     store = Storage()
     hw = DryBoard()
     app = Control(store, hw, time.ticks_diff)
@@ -207,18 +265,17 @@ async def run():
     info['boot_park'] = app.saved.PARK
     address = ap.ifconfig()[0]
     try:
-        if info['mode']=='sta':
-            try:
-                normal = ap.config('pm')
-                def power_save(enabled):
-                    try:
-                        ap.config(pm=network.WLAN.PM_POWERSAVE if enabled else normal)
-                    except (OSError,ValueError,AttributeError,TypeError):
-                        pass
-                app.wifi_pm = power_save
-            except (OSError,ValueError,AttributeError,TypeError):
-                pass
         web = Web(app, address, time.ticks_ms, info)
+        web.diag = Diagnostics(start,ap,info['mode']=='sta')
+        if info['mode']=='sta':
+            def power_save(enabled):
+                try:
+                    ap.config(pm=network.WLAN.PM_POWERSAVE if enabled else network.WLAN.PM_NONE)
+                    web.diag.pm = ap.config('pm')
+                except (OSError,ValueError,AttributeError,TypeError,RuntimeError):
+                    web.diag.pm = None
+            app.wifi_pm = power_save
+            power_save(False)
         gc.collect()
         server = await asyncio.start_server(web.serve, address, 80, backlog=3)
         with open(loader.folder+'index.html','rb') as f:
@@ -230,6 +287,11 @@ async def run():
             now = time.ticks_ms()
             app.tick(now)
             app.checkpoint()
+            if (time.ticks_diff(now,web.diag.last)>=500 and not web.busy
+                    and app.dealer.state=='idle' and not app.dealer.moving
+                    and not app.trial and not app.updating and gc.mem_free()<20000):
+                gc.collect()
+            web.diag.sample(now)
             if app.idle_power(now,web.busy):
                 offline(app,ap)
             await asyncio.sleep_ms(15 if app.quiet else 3)

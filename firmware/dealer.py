@@ -1,9 +1,25 @@
 import os
 from deal_button import command
 
-CARD_GAP_MS = 350
+CARD_GAP_MS = 50
+MAX_PLAYERS = 8
 DEFAULT_BRAKE_MS = 60
 FIRST_WAIT_MS = 3000
+HOME_FRAME_MS = 20
+
+
+def home_angles(start, park):
+    # Trapezoid with up to 15 frames of ramp at each end, 30 S1 degrees/s.
+    from math import ceil
+    full = ceil(abs(park - start) / (30 * HOME_FRAME_MS / 1000))
+    if not full:
+        return
+    ramp = min(15, full)
+    total = full + ramp - 1
+    weight = 0
+    for i in range(1, total+1):
+        weight += min(i, ramp, total+1-i)
+        yield park if i == total else start + (park-start)*weight/(full*ramp)
 
 
 SEQUENTIAL, RETURN, SPREAD = 0, 2, 3
@@ -51,6 +67,9 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
+    if (type(c.FADE_START) is not int or not 1 <= c.FADE_START <= 100 or
+            type(c.FADE_PCT) is not int or not 0 <= c.FADE_PCT <= 40):
+        raise ValueError('fade')
     if type(c.RETURN_DELAY_MS) is not int or not 0 <= c.RETURN_DELAY_MS <= 500:
         raise ValueError('return_delay')
     if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
@@ -67,7 +86,7 @@ def validate(c):
     delta = c.SEQ_OFFSET
     if type(delta) not in (int, float) or not -10 <= delta <= 0 or int(delta*2) != delta*2:
         raise ValueError('offset')
-    if not (1 <= len(c.SEATS) <= 10 and 1 <= c.CARDS_EACH <= 54
+    if not (1 <= len(c.SEATS) <= MAX_PLAYERS and 1 <= c.CARDS_EACH <= 54
             and isinstance(c.CARDS_EACH, int) and len(set(c.SEATS)) == len(c.SEATS)
             and all(type(a) in (int,float) and 5 <= a <= 175 and int(a*2)==a*2 for a in c.SEATS)
             ):
@@ -105,13 +124,36 @@ class Dealer:
         self.fixed_test = False
         self.feed_elapsed = 0
         self.position = cfg.PARK
+        self.home_steps = None
         self.moving = False
         self.lead_ms = 0
         self.aiming = False
         self.stop_pending = False
         self.break_ms = 0
 
-    def move(self, target, now, wrap=False):
+    def home(self, start, now):
+        self.position = start
+        if start == self.cfg.PARK:
+            return
+        self.state = 'running'
+        self.moving = True
+        self.written = now
+        self.home_steps = home_angles(start, self.cfg.PARK)
+        self.wait('park', now, 500)
+
+    def base_feed(self, index):
+        c = self.cfg
+        if not c.FADE_PCT or self.target < 2 or self.probe is not None:
+            return c.FEED_MS
+        # The threshold card stays at baseline. The final card gets the full cut.
+        span = max(1, (self.target * c.FADE_START + 99) // 100 - 1)
+        step = index - (self.target - 1 - span)
+        if step <= 0:
+            return c.FEED_MS
+        scale = 100 * span
+        return max(20, (c.FEED_MS * (scale - step*c.FADE_PCT) + scale//2) // scale)
+
+    def move(self, target, now, wrap=False, next_card=False):
         c = self.cfg
         self.return_delay = 0
         self.return_ready = None
@@ -127,7 +169,8 @@ class Dealer:
         if not self.moving:
             return
         if not self.fixed_test and self.target > 1:
-            self.lead_ms = c.FEED_MS * c.LEAD_PCT // 100
+            index = self.count + (1 if next_card else 0)
+            self.lead_ms = self.base_feed(index) * c.LEAD_PCT // 100
         rate = (c.RETURN_DPS if wrap else c.TURN_DPS) / 1000.0
         up, down = c.ACCEL_MS, c.DECEL_MS
         normal = c.TURN_DPS / 1000.0
@@ -138,10 +181,12 @@ class Dealer:
             if distance > normal * (up + down) / 2:
                 # Solve the no-cruise distance for the highest reachable peak.
                 a = 2 * distance - normal * down
-                span = up + down
-                peak = (a + (a*a + 4*span*normal*normal*down)**0.5) / (2*span)
+                # Extend only the fast-to-normal ramp, keeping the last stop unchanged.
+                ramp = down * 5 / 3
+                span = up + ramp
+                peak = (a + (a*a + 4*span*normal*normal*ramp)**0.5) / (2*span)
                 rate = min(rate, peak)
-                self.taper = down * (rate - normal) / rate
+                self.taper = ramp * (rate - normal) / rate
                 tail = ((rate + normal) * self.taper + normal * down) / 2
                 cruise = max(0, (distance - tail) / rate - up / 2)
                 self.normal = normal if target > self.position else -normal
@@ -195,6 +240,20 @@ class Dealer:
         return (self.cfg.DEAL_MODE == SEQUENTIAL and n > 1 and
                 0 < index < n * self.cfg.CARDS_EACH and index % n == 0)
 
+    def aim_card(self, index, now, next_card=False):
+        c = self.cfg
+        seat = self.order[index % len(self.order)]
+        angle = c.SEATS[seat]
+        # Extras and the first regular card share the same stationary aim.
+        opening = (index <= c.EXTRA_FIRST and seat == 0 and len(c.SEATS) > 1
+                   and c.DEAL_MODE == SEQUENTIAL and c.RETURN_DPS > c.TURN_DPS
+                   and c.SEQ_OFFSET != 0)
+        if opening:
+            angle += c.SEQ_OFFSET / 2
+        self.move(angle, now, self.wraps(index), next_card)
+        if opening:
+            self.lead_ms = 0
+
     def probe_once(self, cfg, now):
         self.probe = 0
         self.cfg = cfg
@@ -208,6 +267,7 @@ class Dealer:
     def event(self, event, now):
         action = command(event, self.state, True)
         if action == 'stop':
+            self.home_steps = None
             self.break_ms = 0
             self.tallies = None
             self.io.brake()
@@ -250,7 +310,7 @@ class Dealer:
 
     def feed(self, now):
         c = self.cfg
-        forward, self.reverse_ms = c.FEED_MS, c.BACK_MS
+        forward, self.reverse_ms = self.base_feed(self.count), c.BACK_MS
         if self.probe is None and (self.count == 0 or self.count == self.target - 1):
             forward += (forward * c.EDGE_FEED + 50) // 100
             self.reverse_ms += (self.reverse_ms * c.EDGE_BACK + 50) // 100
@@ -267,14 +327,23 @@ class Dealer:
         if self.count + 1 >= self.target:
             self.move(self.cfg.PARK, now)
         elif not self.pause_pending:
-            seat = self.order[(self.count + 1) % len(self.order)]
-            self.move(self.cfg.SEATS[seat], now, self.wraps(self.count + 1))
+            self.aim_card(self.count + 1, now, True)
         self.arrived = now
 
     def tick(self, now):
         if self.state != 'running':
             return
         p, c, io = self.phase, self.cfg, self.io
+        if self.home_steps is not None:
+            if self.diff(now,self.written) >= HOME_FRAME_MS:
+                self.position = next(self.home_steps)
+                io.turn(self.position)
+                self.written = now
+                if self.position == c.PARK:
+                    self.home_steps = None
+                    self.moving = False
+                    self.since = now
+            return
         if p == 'intermission':
             if self.diff(now,self.since) >= self.delay:
                 self.break_ms = 0
@@ -329,8 +398,8 @@ class Dealer:
         if (p != 'turn' or not self.lead_ms) and self.diff(now, self.since) < self.delay:
             return
         if p == 'ready':
-            seat = self.order[self.count % len(self.order)]
-            self.travel(c.SEATS[seat], now, 'turn', self.wraps(self.count))
+            self.aim_card(self.count, now)
+            self.wait('turn', now, c.SETTLE_MS)
         elif p == 'turn':
             if self.count == 0 or self.diff(now, self.last_card) >= CARD_GAP_MS:
                 # Start at the original feed deadline. Keep advancing S1 while waiting.

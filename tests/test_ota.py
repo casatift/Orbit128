@@ -29,7 +29,7 @@ async def test():
         return (root/f'docs/Orbit128-v{version}.dealer').read_bytes()
     latest=pack_update.package(current)
     assert latest==package(build)
-    previous={int(code):package(code) for code in ('020136','020135','020132','020131','020130')}
+    previous={int(code):package(code) for code in ('020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():
@@ -40,5 +40,5 @@ async def test():
             bad[i]^=1
             await attempt(bytes(bad),20130,None,split)
         await attempt(latest[:-3],20130,None,split)
-    print('PASS 64 OTA cases')
+    print('PASS',4*(6+2*len(previous)),'OTA cases')
 asyncio.run(test())

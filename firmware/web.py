@@ -134,6 +134,10 @@ class Web:
         self.info = info
         self.app, self.host, self.clock = app, host, clock
         self.busy = 0
+        self.diag = None
+        self.rejected = 0
+        self.timeouts = 0
+        self.lowmem = 0
         with open(loader.folder+'build.txt') as f:
             self.build=int(f.read())
 
@@ -141,8 +145,17 @@ class Web:
         try:
             self.busy += 1
             if self.busy <= 3:
-                await asyncio.wait_for(self.respond(reader,writer), 35)
-        except (OSError, EOFError, asyncio.TimeoutError, ValueError):
+                # Only OTA needs the long deadline. Idle sockets release their slot early.
+                msg = await asyncio.wait_for(read_request(reader,self.host), 3)
+                limit = 35 if type(msg) is tuple else 15 if msg is None else 18 if msg.get('op')=='scan' else 3
+                await asyncio.wait_for(self.respond(msg,reader,writer), limit)
+            else:
+                self.rejected += 1
+        except asyncio.TimeoutError:
+            self.timeouts += 1
+        except MemoryError:
+            self.lowmem += 1
+        except (OSError, EOFError, ValueError):
             pass
         finally:
             self.busy -= 1
@@ -152,9 +165,8 @@ class Web:
             except OSError:
                 pass
 
-    async def respond(self, reader, writer):
+    async def respond(self, msg, reader, writer):
         try:
-            msg = await read_request(reader,self.host)
             if msg is None:
                 self.app.idle_at = self.clock()
                 size = os.stat(loader.folder+'index.html')[6]
@@ -210,6 +222,11 @@ class Web:
                 if op=='sync':
                     result['network']=self.info
                     result['ip']=self.host
+                if op in ('sync','status') and msg.get('diag') is True and self.diag:
+                    result['diag']=self.diag.report()
+                    result['diag']['busy']=self.rejected
+                    result['diag']['timeouts']=self.timeouts
+                    result['diag']['lowmem']=self.lowmem
                 result['build']=self.build
             code = '200 OK'
         except (ValueError,TypeError,KeyError,IndexError,OverflowError) as exc:
