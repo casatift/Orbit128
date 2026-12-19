@@ -41,6 +41,16 @@ class Board:
     def turn(self, angle):
         self.s1.duty_ns(pulse(angle))
 
+    def standby(self, idle, angle):
+        if idle:
+            self.timer.deinit()
+            self.brake()
+            self.s1.deinit()
+            Pin(3, Pin.OUT, value=0)
+        else:
+            self.s1 = PWM(Pin(3), freq=50, duty_ns=pulse(angle))
+            self.timer.init(period=1, mode=Timer.PERIODIC, callback=self._tick)
+
     def brake(self):
         self.motors.stop(1)
         self.motors.stop(2)

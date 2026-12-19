@@ -1,11 +1,13 @@
 import json
-from dealer import validate, SPREAD
+from dealer import validate, SPREAD, DEFAULT_BRAKE_MS
 
 # Shared with the OTA build, independent of the device's original settings.py.
 DEFAULTS = dict(SEATS=(10,40,70,100,130,160), CARDS_EACH=1,
                 SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70,
                 PARK=10, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
-                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0)
+                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0,
+                EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=DEFAULT_BRAKE_MS, SEQ_OFFSET=0,
+                RETURN_DELAY_MS=0)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
 MAX_BYTES = 1536
@@ -42,7 +44,7 @@ class Profile:
                 if type(v) not in (list, tuple):
                     raise ValueError(k)
                 v = tuple(v)
-            elif type(v) is not int and not (k == 'PARK' and type(v) is float):
+            elif type(v) is not int and not (k in ('PARK','SEQ_OFFSET') and type(v) is float):
                 raise ValueError(k)
             # HS3 has one less gear stage. Old profiles may still have a positive sign.
             setattr(self, k, -abs(v) if k == 'SPEED' else v)
@@ -69,14 +71,14 @@ class Storage:
             value = self.nvs.get_i32('s1_tenths')
         except OSError:
             return fallback
-        if 50 <= value <= 1750:
+        if 0 <= value <= 1750:
             self.last_angle = value
             return value / 10
         return fallback
 
     def remember(self, angle):
         value = round(angle * 10)
-        if value != self.last_angle and 50 <= value <= 1750:
+        if value != self.last_angle and 0 <= value <= 1750:
             self.last_angle = value
             try:
                 self.nvs.set_i32('s1_tenths', value)
@@ -98,6 +100,32 @@ class Storage:
         if self.button_enabled() != enabled:
             raise OSError('S3 readback failed')
 
+    def power(self):
+        try:
+            return divmod(self.nvs.get_i32('power_v2'), 2048)
+        except OSError as exc:
+            if not exc.args or exc.args[0] not in (-4354,4354,2,-2):
+                raise
+        # 2.1.41 used two decimal digits for the sleep timeout.
+        try:
+            raw = self.nvs.get_i32('power_min')
+        except OSError as exc:
+            if exc.args and exc.args[0] in (-4354,4354,2,-2):
+                return 0,0
+            raise
+        return divmod(raw, 100)
+
+    def save_power(self, standby, sleep):
+        if (type(standby) is not int or not 0 <= standby <= 1440
+                or type(sleep) is not int or not 0 <= sleep <= 1440
+                or (sleep and standby >= sleep)):
+            raise ValueError('power')
+        if self.power() != (standby,sleep):
+            self.nvs.set_i32('power_v2', standby*2048 + sleep)
+            self.nvs.commit()
+            if self.power() != (standby,sleep):
+                raise OSError('Power readback failed')
+
     def _read(self, key):
         buf = bytearray(MAX_BYTES)
         try:
@@ -117,6 +145,15 @@ class Storage:
             presets=data.pop('presets',{})
             saved = presets.get(str(len(data['SEATS'])), [])
             data['EXTRA_FIRST'] = saved[2] if len(saved)>2 else 0
+            # The active preset carries global adjustments in its optional tail.
+            # Earlier versions read only positions 0..2 and can still load this slot.
+            data['EDGE_FEED'] = saved[3] if len(saved)>3 else 0
+            data['EDGE_BACK'] = saved[4] if len(saved)>4 else 0
+            data['BRAKE_MS'] = saved[5] if len(saved)>5 else DEFAULT_BRAKE_MS
+            data['SEQ_OFFSET'] = saved[6] if len(saved)>6 else 0
+            data['RETURN_DELAY_MS'] = saved[7] if len(saved)>7 else 0
+            if len(saved)>3:
+                del saved[3:]
             if version == 1:
                 data['PARK'] = 10
                 data['SEATS'] = anchored(data['SEATS'], 10)
@@ -174,6 +211,9 @@ class Storage:
             presets[str(len(p.SEATS))]=[p.SEATS,p.CARDS_EACH,p.EXTRA_FIRST]
         data=values(cfg)
         del data['EXTRA_FIRST']
+        presets[str(len(cfg.SEATS))].extend([data.pop('EDGE_FEED'),data.pop('EDGE_BACK'),
+                                            data.pop('BRAKE_MS'),data.pop('SEQ_OFFSET'),
+                                            data.pop('RETURN_DELAY_MS')])
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)

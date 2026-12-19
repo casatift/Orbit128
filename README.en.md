@@ -2,11 +2,19 @@
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.36 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.36.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.42 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.42.dealer) · [Controls and tuning](firmware/README.en.md)
 
 Orbit 128 uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–10 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
 **Preview** · USB installation has been simulated. Validation on a factory board is still pending. The installer targets CyberBrick RC **01.00.00.13** on ESP32-C3 and depends on the existing factory MicroPython runtime and motor drivers. This repository does not include the factory runtime or a flash image for blank chips.
+
+## Version 2.1.42
+
+Changes since 2.1.36 apply to both the USB installer and OTA package.
+
+- **Power settings** appear above OTA on the Device tab. Enter 1 to 1440 minutes or use the − and + buttons. Zero disables a timer. Both timers start when the machine becomes idle. Standby keeps Wi-Fi available.
+- **S3** is optional. With S3 enabled, hold for 2 seconds and release to unlock. During offline sleep, hold for about 2.5 seconds and release to wake and unlock. Without S3, deep sleep requires a power cycle. Both timers default to off.
+- **Tuning** adds separate feed and reverse boosts shared by the first and last cards, plus a delay before reverse. Fast sequential returns to seat 1 have their own angle offset and feed delay.
 
 ## Languages in 2.1.36
 
@@ -15,7 +23,7 @@ The installer and the controller use the first Chinese or English entry in your 
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.36** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.42** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
 4. Join **Dealer-V2** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. After about 3 seconds S1 moves toward the park angle, which defaults to 10°. Check the direction before loading cards.
@@ -36,6 +44,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020136` in `firmware/build.txt` means 2.1.36. The installer also offers archived packages 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020142` in `firmware/build.txt` means 2.1.42. The installer also offers archived packages 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
 - Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

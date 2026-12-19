@@ -156,6 +156,7 @@ class Web:
         try:
             msg = await read_request(reader,self.host)
             if msg is None:
+                self.app.idle_at = self.clock()
                 size = os.stat(loader.folder+'index.html')[6]
                 writer.write(header('200 OK','text/html',size))
                 with open(loader.folder+'index.html','rb') as f:
@@ -186,6 +187,7 @@ class Web:
                 op = msg.get('op')
                 if op in ('wifi','relock','scan'):
                     a = self.app
+                    a.idle_at = self.clock()
                     relock = op=='wifi' and msg.get('mode') in ('forget','saved') and msg.get('relock') is True
                     if a.updating or a.dealer.state!='idle' or a.trial or a.dealer.probe is not None or (op!='relock' and a.live and not relock):
                         raise ValueError('locked_only')

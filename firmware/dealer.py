@@ -2,7 +2,7 @@ import os
 from deal_button import command
 
 CARD_GAP_MS = 350
-REVERSAL_GAP_MS = 60
+DEFAULT_BRAKE_MS = 60
 FIRST_WAIT_MS = 3000
 
 
@@ -51,17 +51,31 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
+    if type(c.RETURN_DELAY_MS) is not int or not 0 <= c.RETURN_DELAY_MS <= 500:
+        raise ValueError('return_delay')
+    if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
+        raise ValueError('brake')
+    for pct in (c.EDGE_FEED,c.EDGE_BACK):
+        if type(pct) is not int or (pct != 0 and not 10 <= pct <= 100):
+            raise ValueError('edge')
     if type(c.EXTRA_FIRST) is not int or not 0 <= c.EXTRA_FIRST <= 54:
         raise ValueError('extra')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
         raise ValueError('lead')
     if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
         raise ValueError('mode')
+    delta = c.SEQ_OFFSET
+    if type(delta) not in (int, float) or not -10 <= delta <= 0 or int(delta*2) != delta*2:
+        raise ValueError('offset')
     if not (1 <= len(c.SEATS) <= 10 and 1 <= c.CARDS_EACH <= 54
             and isinstance(c.CARDS_EACH, int) and len(set(c.SEATS)) == len(c.SEATS)
             and all(type(a) in (int,float) and 5 <= a <= 175 and int(a*2)==a*2 for a in c.SEATS)
             ):
         raise ValueError('seats / count')
+    if c.DEAL_MODE == SEQUENTIAL and c.RETURN_DPS > c.TURN_DPS and delta:
+        target = c.SEATS[0] + delta
+        if target < 0 or any(target <= v < c.SEATS[0] for v in c.SEATS[1:]):
+            raise ValueError('offset')
     offsets = [(v-c.SEATS[0]) % 180 for v in c.SEATS[1:]]
     if offsets != sorted(offsets) and offsets != sorted(offsets, reverse=True):
         raise ValueError('order')
@@ -98,6 +112,13 @@ class Dealer:
         self.break_ms = 0
 
     def move(self, target, now, wrap=False):
+        c = self.cfg
+        self.return_delay = 0
+        self.return_ready = None
+        # Use the same corrected endpoint for overlap, deceleration and resume.
+        if wrap and c.RETURN_DPS > c.TURN_DPS:
+            target += c.SEQ_OFFSET
+            self.return_delay = c.RETURN_DELAY_MS
         # PG001 has no position feedback. Start at the last commanded angle.
         self.origin, self.goal = self.position, target
         distance = abs(target - self.position)
@@ -105,7 +126,6 @@ class Dealer:
         self.lead_ms = 0
         if not self.moving:
             return
-        c = self.cfg
         if not self.fixed_test and self.target > 1:
             self.lead_ms = c.FEED_MS * c.LEAD_PCT // 100
         rate = (c.RETURN_DPS if wrap else c.TURN_DPS) / 1000.0
@@ -229,9 +249,14 @@ class Dealer:
                     self.moving = False
 
     def feed(self, now):
+        c = self.cfg
+        forward, self.reverse_ms = c.FEED_MS, c.BACK_MS
+        if self.probe is None and (self.count == 0 or self.count == self.target - 1):
+            forward += (forward * c.EDGE_FEED + 50) // 100
+            self.reverse_ms += (self.reverse_ms * c.EDGE_BACK + 50) // 100
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)
-        self.wait('feed', now, self.cfg.FEED_MS)
+        self.wait('feed', now, forward)
 
     def next_position(self, now):
         if self.probe is not None:
@@ -267,7 +292,7 @@ class Dealer:
             if done:
                 if p == 'coast':
                     io.drive(1, -c.BACK_SPEED if c.SPEED > 0 else c.BACK_SPEED)
-                    self.wait('reverse', now, c.BACK_MS)
+                    self.wait('reverse', now, self.reverse_ms)
                 else:
                     io.brake()
             if self.moving and self.advance(now):
@@ -284,14 +309,14 @@ class Dealer:
             self.since = now
             if self.moving:
                 self.advance(now)
-            if self.feed_elapsed >= c.FEED_MS:
+            if self.feed_elapsed >= self.delay:
                 io.brake()
                 # Above 100% the current seat may still be ahead of S1.
                 self.aiming = self.moving
                 if not self.aiming:
                     self.next_position(now)
-                if c.BACK_MS:
-                    self.wait('coast', now, REVERSAL_GAP_MS)
+                if self.reverse_ms:
+                    self.wait('coast', now, c.BRAKE_MS)
                 else:
                     self.finish(now)
             return
@@ -308,6 +333,12 @@ class Dealer:
             self.travel(c.SEATS[seat], now, 'turn', self.wraps(self.count))
         elif p == 'turn':
             if self.count == 0 or self.diff(now, self.last_card) >= CARD_GAP_MS:
+                # Start at the original feed deadline. Keep advancing S1 while waiting.
+                if self.return_delay:
+                    if self.return_ready is None:
+                        self.return_ready = now
+                    if self.diff(now, self.return_ready) < self.return_delay:
+                        return
                 self.feed(now)
         elif p == 'park':
             self.state = self.phase = 'idle'

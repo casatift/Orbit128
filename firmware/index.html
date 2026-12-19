@@ -78,10 +78,15 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]{display:block;height:28px;background:linear-gradient(#e5e5e0,#e5e5e0) no-repeat center/100% 2px;margin-bottom:7px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
+#edges{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
+#edgeInfo{display:block;margin:0 0 10px}
 #device .field{width:100%;height:39px;font-size:13px}
 #device label,#link,#fileName,#device p{font-size:12px;color:#70706a}
 #device .field,.file,#keyStatus,#link{margin-top:7px}
 #device label{display:block}
+#device #powerPanel label{font-size:inherit;color:inherit}
+#device #powerPanel .field{height:32px;width:56px;text-align:center;padding:0 4px;margin:0}
+#powerPanel .parts{flex-shrink:0}
 #home{gap:15px}
 #link,#known b,#nearby b{overflow-wrap:anywhere}
 #known>div,#nearby button{padding:9px 0;font-size:13px}
@@ -214,7 +219,8 @@ progress{width:100%;height:5px;accent-color:#141413}
 <div class="row"><div class="actions"><button id="even">均分</button><button id="flip">反向</button></div><button class="save btn-primary">保存</button></div></article>
 </section>
 <section id="tune" hidden>
-<article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div><small id="leadInfo"></small></div><button id="probe">试送一张</button></article>
+<article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div><small id="leadInfo"></small>
+<div id="edges"><h2>首张与末张</h2><div id="boost"></div><small id="edgeInfo"></small></div></div><button id="probe">试送一张</button></article>
 <article class="surface-card spread"><div><h2>S1 转台</h2><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
 <button class="save btn-primary">保存设置</button></section>
 <section id="device" hidden>
@@ -231,7 +237,13 @@ progress{width:100%;height:5px;accent-color:#141413}
 <circle cx="12" cy="12" r="3"/>
 </svg></button></div></div>
 <button class="btn-primary" id="wifi">保存并重启</button></article>
-<div class="stack"><article class="surface-card stack"><div class="row"><h2>OTA 固件升级</h2><small id="version" class="mono"></small></div>
+<div class="stack"><article class="surface-card stack" id="powerPanel">
+<div><div class="row"><h2 id="powerTitle"></h2><small id="powerUnit"></small></div>
+<div class="setting"><label for="ecoMin" id="ecoTitle"></label><div class="parts"><button data-d="-1">−</button><input class="field mono" type="number" inputmode="numeric" min="0" max="1440" step="1" required id="ecoMin"><button data-d="1">+</button></div></div>
+<div class="setting"><label for="sleepMin" id="sleepTitle"></label><div class="parts"><button data-d="-1">−</button><input class="field mono" type="number" inputmode="numeric" min="0" max="1440" step="1" required id="sleepMin"><button data-d="1">+</button></div></div>
+<small id="powerRange"></small><p id="wakeInfo"></p></div>
+<button id="savePower" disabled></button></article>
+<article class="surface-card stack"><div class="row"><h2>OTA 固件升级</h2><small id="version" class="mono"></small></div>
 <div><small>固件包 · 支持重刷与降级</small><label class="file"><input type="file" id="file" accept=".dealer"><span>选择文件</span><span id="fileName">未选择任何文件</span></label></div>
 <progress id="upload" hidden></progress><button class="btn-primary" id="ota">上传并升级</button><p id="safe"></p></article>
 <article class="surface-card row"><div><h2>实体按钮 · S3</h2><p id="keyStatus"></p></div><input type="checkbox" class="switch-pill" id="useButton" role="switch" aria-label="实体按钮 S3"></article></div>
@@ -286,6 +298,7 @@ function bindLabels(labels){
 }
 // END shared locale
 bindLabels({
+ '首张与末张':'First and last cards',
  '页面':'Pages','发牌':'Deal','座位':'Seats','调校':'Tuning','设备':'Device',
  '等待连接':'Connecting','状态　/':'Status /','待机':'Idle','解锁':'Unlock','急停':'E-stop','停止':'Stop',
  '本局设置':'Deal settings','人数':'Players','每人张数':'Cards each','减少张数':'Fewer cards','增加张数':'More cards',
@@ -308,17 +321,23 @@ function seatName(n){return t(n+' 号位','Seat '+n)}
 function playerCount(n){return t(n+' 人',n+(+n===1?' player':' players'))}
 const fields=[
  ['SPEED','送牌速度 %',1,100,1,'Feed speed'],['FEED_MS','送牌时间 ms',20,Number.MAX_SAFE_INTEGER,1,'Feed time'],
+ ['BRAKE_MS','退牌前延迟 ms',60,500,1,'Delay before reverse'],
  ['BACK_SPEED','退牌速度 %',1,100,1,'Reverse speed'],['BACK_MS','退牌 ms',0,1000,1,'Reverse time'],
  ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
+ ['EDGE_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
+ ['EDGE_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
  ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
  ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
+ ['SEQ_OFFSET','1 号位回程偏移 °',-10,0,.5,'Seat 1 return offset'],
+ ['RETURN_DELAY_MS','回程送牌延后 ms',0,500,1,'Return feed delay'],
  ['ACCEL_MS','加速时间 ms',0,3000,1,'Acceleration'],['DECEL_MS','减速时间 ms',0,3000,1,'Deceleration'],['SETTLE_MS','到位等待 ms',0,3000,1,'Settle time']]
 fields.forEach(([key,title,min,max,step=1],i)=>{
  let limit=key==='FEED_MS'?600:max,unit=title.split(' ').pop()
- $(i<5?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+limit+'" step="'+step+'">')
+ const edge=key.startsWith('EDGE_')
+ $(edge?'boost':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
- r.oninput=()=>{n.value=r.value;leadInfo();changed()}
- n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
+ r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;leadInfo();changed()}
+ n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key);leadInfo()})
 })
 function labelFields(){
  for(const [key,title,,,,en] of fields){
@@ -327,18 +346,34 @@ function labelFields(){
   $('r'+key).setAttribute('aria-label',name+unit)
  }
 }
+$('rRETURN_DELAY_MS').insertAdjacentHTML('afterend','<p class="muted" id="offsetInfo"></p>')
+function offsetInfo(){
+ const offset=$('SEQ_OFFSET'),park=$('PARK'),target=park.valueAsNumber+offset.valueAsNumber
+ const active=pattern()===0&&+$('RETURN_DPS').value>+$('TURN_DPS').value&&+$('n').value>1&&+$('cards').value>1
+ $('offsetInfo').textContent=!offset.validity.valid?t('范围 −10° 至 0° · 步进 0.5°','Range −10° to 0° · 0.5° steps'):
+  !active?t('未启用 · 仅顺序加速回程','Inactive · Fast sequential returns only'):
+  !park.validity.valid||target<0?errors.offset:
+  t('S1 首轮 ','S1 first round ')+park.value+'° · '+t('加速回程 ','Fast return ')+target+'°'
+}
 labelFields()
 function syncRange(k){
  let r=$('r'+k),n=$(k)
  if(k==='FEED_MS')r.max=Math.max(600,+n.value)
- r.value=n.value
+ r.value=k.startsWith('EDGE_')?Math.max(0,+n.value-9):n.value
 }
 function leadInfo(){
+ const boost=$('edgeInfo'),keys=['EDGE_FEED','EDGE_BACK']
+ for(const k of keys)$('r'+k).setAttribute('aria-valuetext',$(k).value+'%')
+ if(keys.some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))boost.textContent=errors.edge
+ else if(!$('FEED_MS').validity.valid||!$('BACK_MS').validity.valid)boost.textContent='—'
+ else{
+  const adjusted=(ms,k)=>Math.round(+$(ms).value*(100+ +$(k).value)/100)
+  boost.textContent=t('送牌 ','Feed ')+adjusted('FEED_MS','EDGE_FEED')+' ms · '+t('退牌 ','Reverse ')+adjusted('BACK_MS','EDGE_BACK')+' ms'
+ }
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
  const lead=Math.floor(pct.valueAsNumber*ms.valueAsNumber/100)
  $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>ms.valueAsNumber?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
 }
-$('LEAD_PCT').oninput=$('FEED_MS').oninput=leadInfo
 for(let i=1;i<=10;i++)$('n').add(new Option(playerCount(i),i))
 let s={}, busy=false, online=false, reading=false, dirty=false, halt=false, generation=0, toast, presets={}, initialized=false
 const id=Math.random().toString(36).slice(2)+Date.now()
@@ -443,10 +478,10 @@ function showSeats(a){
 }
 function changed(){dirty=true;render()}
 $('patterns').onchange=changed
-all('#deal .adjust').forEach(b=>b.onclick=()=>{
+all('#deal .adjust,#powerPanel [data-d]').forEach(b=>b.onclick=()=>{
  const field=b.parentElement.querySelector('input')
  field.value=Math.max(+field.min,Math.min(+field.max,+field.value+Number(b.dataset.d)))
- changed()
+ field.dispatchEvent(new Event('input',{bubbles:true}))
 })
 function pattern(){return +document.querySelector('#patterns input:checked').value}
 $('n').onchange=()=>{
@@ -455,10 +490,12 @@ $('n').onchange=()=>{
 }
 $('even').onclick=()=>{showSeats(even());changed()}
 $('flip').onclick=()=>{showSeats([0,...angles().slice(1).reverse()]);changed()}
-document.addEventListener('input',e=>{if(e.target.type==='number'&&e.target.id!=='batchCount')changed()})
+document.addEventListener('input',e=>{if(e.target.type==='number'&&e.target.id!=='batchCount'&&!e.target.closest('#device'))changed()})
 let piles=null
 const phases=()=>({intermission:t('加发后等待','Extra card pause'),idle:t('待机','Idle'),ready:t('准备','Ready'),turn:t('转向','Turning'),feed:t('送牌','Feeding'),coast:t('制动','Braking'),reverse:t('退牌','Reversing'),align:t('转向当前座位','Aligning'),gap:t('间隔','Waiting'),park:t('回停车位','Parking'),paused:t('已暂停','Paused')})
 function render(){
+ offsetInfo()
+ powerInfo()
  const phase=phases()
  const idle=s.state==='idle', ready=online&&!busy&&!s.updating, edit=ready&&idle&&(!s.trial||s.mine), live=edit&&s.live&&!s.trial
  $('connection').textContent=online?t('在线 · ','Online · ')+(s.live?t('已解锁','Unlocked'):s.locked?t('已锁定','Locked'):t('模拟','Simulation')):t('设备离线','Offline')
@@ -468,7 +505,7 @@ function render(){
  $('arm').textContent=s.live?t('锁定','Lock'):t('解锁','Unlock')
  $('arm').disabled=!edit||!!s.trial||(!s.live&&!s.locked)||dirty
  $('stop').disabled=!!s.stopping||!!s.updating||(!s.live&&idle&&!s.trial&&online)
- all('input[type=number],#even,#flip,#n,#patterns,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
+ all('input[type=number]:not(#ecoMin,#sleepMin),#even,#flip,#n,#patterns,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
  $('start').disabled=!ready||!s.live||!!s.trial||s.probe!=null||s.pending||s.phase==='park'||(idle&&dirty)
  let running=s.state==='running'
  let key=running?'pause':idle?'start':'resume'
@@ -513,7 +550,8 @@ function render(){
  }
  $('useButton').checked=!!s.button_enabled
  $('useButton').disabled=!edit||!s.locked
- $('keyStatus').textContent=!online?t('离线','Offline'):!s.button_enabled?t('已关闭','Off'):s.button==null?t('检测中','Checking'):(s.button?t('按下','Pressed'):t('松开','Released'))+t(' · 累计 ',' · Presses ')+s.presses+t(' 次','')+(s.locked?t(' · 仅检测',' · Test only'):'')
+ $('keyStatus').textContent=!online?t('离线','Offline'):!s.button_enabled?t('已关闭','Off'):s.button==null?t('检测中','Checking'):(s.button?t('按下','Pressed'):t('松开','Released'))+t(' · 累计 ',' · Presses ')+s.presses+t(' 次','')+(s.locked?t(' · 长按 2 秒解锁',' · Hold 2s to unlock'):'')
+ if(s.standby&&online)$('connection').textContent=t('节能待机','Standby')+(s.live?t(' · 已解锁',' · Unlocked'):t(' · 已锁定',' · Locked'))
  $('safe').textContent=s.live?t('请先锁定设备再更改网络或升级。','Lock the device before changing Wi-Fi or updating firmware.'):dirty?t('请先保存设置。','Save your changes first.'):t('升级期间请保持供电。','Keep the power on during the update.')
  $('wifi').disabled=$('ota').disabled=!edit||s.live||dirty
  $('drop').disabled=!online||s.live||!idle||!!s.trial||!!s.updating
@@ -540,7 +578,7 @@ function receive(r){
   piles=r.piles
   presets=r.presets
   document.querySelector('#patterns input[value="'+(r.cfg.DEAL_MODE||0)+'"]').checked=true
-  if(!('EXTRA_FIRST' in r.cfg))throw Error('reload')
+  if(!('EDGE_FEED' in r.cfg)||!('EDGE_BACK' in r.cfg)||!('BRAKE_MS' in r.cfg)||!('SEQ_OFFSET' in r.cfg)||!('RETURN_DELAY_MS' in r.cfg))throw Error('reload')
   fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):r.cfg[key])
   fields.forEach(([key])=>syncRange(key))
   leadInfo()
@@ -566,6 +604,12 @@ function showNetwork(r){
   $('build').textContent=$('version').textContent.split(" ").pop()
 }
 const errors={
+ get power(){return t('休眠时间须晚于节能待机','Sleep must start after standby.')},
+ get cycle(){return t('请确认重新上电唤醒','Confirm power-cycle wake.')},
+ get return_delay(){return t('回程送牌延后须为 0 至 500 毫秒的整数','Enter a whole number from 0 to 500 ms for the return feed delay.')},
+ get offset(){return t('回程目标须在 0° 以上（含 0°），且不能越过或重合其他座位','Return target must be at least 0° and cannot cross or overlap another seat.')},
+ get brake(){return t('退牌前延迟须为 60 至 500 毫秒的整数','Enter a whole number from 60 to 500 ms for the delay before reverse')},
+ get edge(){return t('0% 关闭，或输入 10 至 100 的整数','Use 0 to disable or enter a whole number from 10 to 100')},
  get anchor(){return t('1 号位须与停车角一致，请刷新','Seat 1 must match the park angle. Refresh the page.')},
  get travel(){return t('该停车角会使其他人数的座位超出行程','This park angle puts a saved seat outside servo range.')},
  get order(){return t('座位顺序错误','Check the seat order.')},
@@ -718,6 +762,33 @@ function listWifi(networks){
  }
  if(!choices.hidden)$('picker').scrollIntoView({block:'nearest'})
 }
+let powerEdit=false
+function powerInfo(){
+ const eco=$('ecoMin'),sleep=$('sleepMin'),disabled=!online||busy||s.state!=='idle'||!!s.trial||!!s.updating||!s.power
+ $('powerTitle').textContent=t('省电设置','Power settings')
+ $('powerUnit').textContent=t('分钟','Minutes')
+ $('ecoTitle').textContent=t('节能待机','Standby')
+ $('sleepTitle').textContent=s.button_enabled?t('离线休眠','Offline sleep'):t('深度休眠','Deep sleep')
+ eco.disabled=sleep.disabled=disabled
+ if(!powerEdit&&s.power){eco.value=s.power[0];sleep.value=s.power[1]}
+ for(const b of all('#powerPanel [data-d]')){
+  const el=b.parentElement.querySelector('input'),minus=b.dataset.d==='-1'
+  b.disabled=disabled||(minus?el.valueAsNumber<=0:el.valueAsNumber>=1440)
+  b.setAttribute('aria-label',(minus?t('减少','Decrease '):t('增加','Increase '))+el.labels[0].textContent)
+ }
+ const bad=!eco.validity.valid||!sleep.validity.valid
+ $('powerRange').textContent=bad?t('请输入 0 至 1440 的整数','Enter a whole number from 0 to 1440'):t('空闲 1 至 1440 分钟 · 0 关闭','1 to 1440 idle minutes · 0 turns off')
+ const invalid=!bad&&+sleep.value&&+sleep.value<=+eco.value
+ $('wakeInfo').textContent=invalid?errors.power:+sleep.value?(s.button_enabled?t('休眠后 Wi-Fi 关闭 · 长按 S3 约 2 秒后松开唤醒并解锁','Wi-Fi off in sleep · Hold S3 for 2s and release to wake and unlock'):t('深睡后 Wi-Fi 关闭 · 仅重新上电唤醒','Wi-Fi off in deep sleep · Power cycle to wake')):t('节能待机保留 Wi-Fi 连接','Wi-Fi stays connected in standby')
+ $('savePower').disabled=disabled||bad||!!invalid||!powerEdit
+ $('savePower').textContent=t('保存省电设置','Save power settings')
+}
+$('ecoMin').oninput=$('sleepMin').oninput=()=>{powerEdit=true;powerInfo()}
+$('savePower').onclick=()=>{
+ const sleep=+$('sleepMin').value,cycle=!!sleep&&!s.button_enabled
+ if(cycle&&!confirm(t('未启用 S3，深睡后只能重新上电唤醒。确认保存？','S3 is off. Deep sleep requires a power cycle to wake. Save?')))return
+ act('power',{standby:+$('ecoMin').value,sleep,cycle})
+}
 $('useButton').onchange=()=>act('button',{enabled:$('useButton').checked})
 async function act(op,data){
  if(halt||(busy&&op!=='stop'&&op!=='abort'))return
@@ -759,8 +830,9 @@ async function act(op,data){
    }
    return
   }
+  if(op==='power'||op==='button')powerEdit=false
   receive(r)
-  if(op==='save')say(t('设置已保存','Settings saved'))
+  if(op==='save'||op==='power')say(t('设置已保存','Settings saved'))
   if(op==='button')say(s.button_enabled?t('实体按钮已启用','Button enabled'):t('实体按钮已关闭','Button disabled'))
   if(op==='abort')say(t('已急停','Emergency stop'))
   if(op==='stop'&&!r.stopping)say(t('已停止','Stopped'))
@@ -778,9 +850,11 @@ async function act(op,data){
 }
 function config(kind){
  const cfg={}
- const selected=kind==='probe'?fields.slice(0,4):kind==='test'?fields.slice(5):fields
+ const selected=kind==='probe'?fields.slice(0,5):kind==='test'?fields.slice(8):fields
  for(const [key,label] of selected){
+  if((key==='SEQ_OFFSET'||key==='RETURN_DELAY_MS')&&kind!=='save')continue
   const input=$(key)
+  if(key.startsWith('EDGE_')&&+input.value>0&&+input.value<10)return say(errors.edge)
   if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+$('r'+key).getAttribute('aria-label')+'.'))
   cfg[key]=input.valueAsNumber
  }
@@ -798,6 +872,10 @@ function config(kind){
   if(!$('extra').checkValidity())return say(t('加发张数须为 0 至 54 的整数','Enter 0 to 54 extra cards as a whole number.'))
   cfg.EXTRA_FIRST=+$('extra').value
   cfg.SEATS=a;cfg.CARDS_EACH=+$('cards').value;cfg.DEAL_MODE=pattern()
+  if(cfg.DEAL_MODE===0&&cfg.RETURN_DPS>cfg.TURN_DPS){
+   const target=cfg.PARK+cfg.SEQ_OFFSET
+   if(target<0||a.some(v=>target<=v&&v<cfg.PARK))return say(errors.offset)
+  }
  }
  return cfg
 }
@@ -832,5 +910,11 @@ $('ota').onclick=()=>{
 }
 $('eye').onclick=()=>{$('pwd').type=$('pwd').type==='password'?'text':'password';$('eye').setAttribute('aria-pressed',$('pwd').type==='text')}
 $('file').onchange=()=>{$('fileName').textContent=$('file').files[0]?.name||t('未选择任何文件','No file selected')}
-render();poll();setInterval(poll,700)
+render();poll()
+function checkAgain(){
+ if(!document.hidden||s.state==='running'||s.trial)poll()
+ setTimeout(checkAgain,s.standby?4000:700)
+}
+setTimeout(checkAgain,700)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
 </script></body></html>

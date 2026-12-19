@@ -131,7 +131,8 @@ def power_on_home(store, park):
     marked = False
     try:
         rtc = machine.RTC()
-        if rtc.memory() == b'orbit-web':
+        marker = rtc.memory()
+        if marker in (b'orbit-web', b'orbit-s3'):
             rtc.memory(b'')
             marked = True
     except (OSError, AttributeError, ValueError, TypeError):
@@ -140,6 +141,8 @@ def power_on_home(store, park):
         return 'off'
     # On this ESP32-C3 a deliberate machine.reset() reports HARD_RESET (2).
     if (marked or loader.trial) and reason == getattr(machine,'HARD_RESET',2):
+        if marked and marker == b'orbit-s3' and not loader.trial:
+            return 's3'
         return 'restart'
     angle = store.previous_angle(park)
     time.sleep_ms(3000)
@@ -157,19 +160,64 @@ def power_on_home(store, park):
     return 'sent'
 
 
+def wait_for_key(pin):
+    # This C3 build lacks GPIO wake from deep sleep. Sample S3 between naps.
+    while True:
+        machine.lightsleep(100)
+        if pin.value():
+            continue
+        start = time.ticks_ms()
+        while not pin.value():
+            time.sleep_ms(20)
+        held = time.ticks_diff(time.ticks_ms(), start)
+        time.sleep_ms(50)
+        if pin.value() and 2000 <= held < 10000:
+            return
+
+
+def offline(app, radio):
+    if app.live and not app.quiet:
+        app.hw.standby(True,app.dealer.position)
+    app.hw.brake()
+    marker = b'orbit-web'
+    try:
+        radio.active(False)
+        if not app.button_enabled:
+            machine.deepsleep()
+        else:
+            wait_for_key(app.hw.button)
+            marker = b'orbit-s3'
+    finally:
+        machine.RTC().memory(marker)
+        machine.reset()
+
+
 async def run():
     store = Storage()
     hw = DryBoard()
     app = Control(store, hw, time.ticks_diff)
     global home_status
     home_status = power_on_home(store, app.saved.PARK)
+    app.allow_arm = settings.ENABLE_HARDWARE
+    if home_status == 's3' and app.allow_arm and app.button_enabled and hw.button.value():
+        app.arm(time.ticks_ms())
     print('S1 boot', machine.reset_cause(), home_status, app.saved.PARK)
     ap, info = connect()
     info['home'] = home_status
     info['boot_park'] = app.saved.PARK
     address = ap.ifconfig()[0]
     try:
-        app.allow_arm = settings.ENABLE_HARDWARE
+        if info['mode']=='sta':
+            try:
+                normal = ap.config('pm')
+                def power_save(enabled):
+                    try:
+                        ap.config(pm=network.WLAN.PM_POWERSAVE if enabled else normal)
+                    except (OSError,ValueError,AttributeError,TypeError):
+                        pass
+                app.wifi_pm = power_save
+            except (OSError,ValueError,AttributeError,TypeError):
+                pass
         web = Web(app, address, time.ticks_ms, info)
         gc.collect()
         server = await asyncio.start_server(web.serve, address, 80, backlog=3)
@@ -179,9 +227,12 @@ async def run():
         loader.ready()
         print(settings.AP_NAME, address, 'locked', ap.active(), gc.mem_free())
         while True:
-            app.tick(time.ticks_ms())
+            now = time.ticks_ms()
+            app.tick(now)
             app.checkpoint()
-            await asyncio.sleep_ms(3)
+            if app.idle_power(now,web.busy):
+                offline(app,ap)
+            await asyncio.sleep_ms(15 if app.quiet else 3)
     finally:
         app.hw.brake()
 

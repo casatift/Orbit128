@@ -4,7 +4,10 @@ from playwright.sync_api import sync_playwright
 import re
 
 root = Path(__file__).resolve().parents[1]
+build=int((root/'firmware/build.txt').read_text())
+version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
+           EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
            PARK=10, TURN_DPS=90, RETURN_DPS=90, ACCEL_MS=200, DECEL_MS=200,
            SETTLE_MS=100, SEATS=[10,55,100,145], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
 
@@ -20,14 +23,18 @@ def check(browser, site, languages, expected, width):
     issues=[]
     page.on('pageerror',lambda e:issues.append(str(e)))
     page.add_init_script(f"Object.defineProperty(navigator,'languages',{{get:()=>{languages!r}}})")
-    status={}
+    status=dict(power=[0,0])
     def route(req):
         if req.request.method=='GET':
             req.fulfill(path=root/site/'index.html', content_type='text/html')
             return
         op=req.request.post_data_json['op']
-        assert op in ('status','sync'),op
-        data=dict(build=20136,state='idle',phase='idle',locked=True,rig='six',rev=1,
+        assert op in ('status','sync','power'),op
+        if op=='power':
+            args=req.request.post_data_json
+            assert args['cycle'] and args['standby']==3 and args['sleep']==127
+            status['power']=[3,127]
+        data=dict(build=build,state='idle',phase='idle',locked=True,rig='six',rev=1,
                   total=55,ip='192.0.2.1',done=0,tallies=[0]*4,piles=[10,55])
         if op=='sync':
             data.update(cfg=cfg,presets={},network=dict(ssid='Demo',mode='sta',
@@ -61,6 +68,19 @@ def check(browser, site, languages, expected, width):
                 page.locator('#known .forget').first.click()
                 assert 'Forget' in page.inner_text('#forgetName')
                 page.click('#cancelForget')
+                page.click('#ecoMin + button')
+                assert page.input_value('#ecoMin')=='1'
+                page.fill('#ecoMin','3')
+                for value in ('', '2', '3', '3.5', '1441'):
+                    page.fill('#sleepMin',value)
+                    assert page.is_disabled('#savePower')
+                page.fill('#sleepMin','127')
+                page.once('dialog',lambda d:d.accept())
+                page.click('#savePower')
+                page.wait_for_function('s.power[1]===127')
+            if tab=='tune':
+                assert page.input_value('#BRAKE_MS')=='60'
+                assert page.input_value('#RETURN_DELAY_MS')=='0'
         page.reload()
         page.wait_for_selector('#places input',state='attached')
         status.update(state='running',live=True,locked=False,phase='feed',shuffle=True,seat=1,
@@ -77,10 +97,12 @@ def check(browser, site, languages, expected, width):
         status.update(pending=False,stopping=False,shuffle=False,state='paused',phase='paused',turning=False)
         page.get_by_text('Resume',exact=True).wait_for()
     else:
-        page.select_option('#version','v2.1.35')
+        assert page.input_value('#version')==version
+        assert version+'.dealer' in page.get_attribute('#download','href')
+        page.select_option('#version','v2.1.36')
         lang.select_option('en')
-        assert page.input_value('#version')=='v2.1.35'
-        assert 'v2.1.35.dealer' in page.get_attribute('#download','href')
+        assert page.input_value('#version')=='v2.1.36'
+        assert 'v2.1.36.dealer' in page.get_attribute('#download','href')
         assert not re.search(r'[\u4e00-\u9fff]',page.inner_text('body').replace('中文',''))
         check_layout(page)
     lang.select_option('auto')

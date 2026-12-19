@@ -2,11 +2,19 @@
 
 **简体中文** · [English](README.en.md)
 
-**[打开 USB 刷机页](https://casatift.github.io/Orbit128/)**　·　[下载 2.1.36 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.36.dealer)　·　[控制与调校](firmware/README.md)
+**[打开 USB 刷机页](https://casatift.github.io/Orbit128/)**　·　[下载 2.1.42 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.42.dealer)　·　[控制与调校](firmware/README.md)
 
 适用于 HS3 单向发牌机构和 CyberBrick RC 主板。支持顺序、往返和分散发牌，1 至 10 个座位，手机浏览器控制。软件采用 [MIT 许可](LICENSE)，无需注册或申请授权。打印模型由作者在 MakerWorld 单独发布。
 
 **预览版**　USB 安装流程经过模拟测试，仍需用原厂主板验证。当前目标为 ESP32-C3、CyberBrick RC 01.00.00.13，依赖已有的原厂 MicroPython 和电机驱动。项目不包含原厂运行库，不能写入空白芯片。
+
+## 2.1.42 更新
+
+本次 USB 安装和 OTA 升级均包含 2.1.36 之后的改动。
+
+- **省电设置**位于「设备」页的 OTA 上方。直接填写 1 至 1440 分钟，或用加减按钮微调。两项从空闲时开始计时，填 0 关闭，默认均关闭。节能待机保留 Wi-Fi。
+- **实体按钮 S3** 启用后，长按 2 秒松开即可解锁。离线休眠时长按约 2.5 秒松开，可唤醒并解锁。未启用 S3 时，进入深度休眠后需要重新上电唤醒。
+- **发牌调校**新增首末张共用的送牌和退牌增量、退牌前延迟。顺序发牌加速回到 1 号位时，可单独调整目标角度和送牌延后时间。
 
 ## 2.1.36 更新
 
@@ -26,7 +34,7 @@
 ## 首次安装
 
 1. 断开电池、电机和舵机，只接 USB 数据线。关闭其他串口工具。检测会暂停主板程序。
-2. 用电脑 Chrome 或 Edge 打开刷机页，默认选 2.1.36。选择「连接主板」并授权 USB 串口。离线使用时可将整个项目解压，直接打开 docs/index.html。
+2. 用电脑 Chrome 或 Edge 打开刷机页，默认选 2.1.42。选择「连接主板」并授权 USB 串口。离线使用时可将整个项目解压，直接打开 docs/index.html。
 3. 检测通过后点安装并确认。等待出现「可以拔线」，重新插拔 USB。即使只做检测也请重新插拔以恢复运行。
 4. 手机连接热点 Dealer-V2，密码 88888888，访问 http://192.168.4.1/ 核对版本。在「设备」页点网络名称可扫描并保存 2.4 GHz Wi-Fi。
 5. 断电再接 S1 和 M2。清空转盘周围后上电，约 3 秒后 S1 会向停车位置归位，默认 10°。确认方向后再装牌。
@@ -44,7 +52,7 @@
 ## 修改与构建
 
 - firmware/ 是 MicroPython 应用、网页和打包工具。src/ 是浏览器安装器。docs/ 是无需服务器端程序的 GitHub Pages 目录。
-- 运行 `node build.mjs` 生成页面和配套 OTA 文件，无需安装 npm 依赖。版本取自 firmware/build.txt，六位数字 020136 表示 2.1.36。刷机页还可选 2.1.35、2.1.32、2.1.31 和 2.1.30，历史版本直接使用 docs/ 中已发布的文件。
+- 运行 `node build.mjs` 生成页面和配套 OTA 文件，无需安装 npm 依赖。版本取自 firmware/build.txt，六位数字 020142 表示 2.1.42。刷机页还可选 2.1.36、2.1.35、2.1.32、2.1.31 和 2.1.30，历史版本直接使用 docs/ 中已发布的文件。
 - 只打包应用可运行 `python firmware/pack_update.py custom.dealer`。不需要签名服务。OTA 不替换 boot.py、loader.py、settings.py 或已保存的 Wi-Fi。
 - 运行 `python tests/test_ota.py` 检查升级、重刷、降级和损坏包处理。
 - 可选运行 `python tests/test_language.py` 测试双语页面，需要 Python Playwright 和 Chrome。

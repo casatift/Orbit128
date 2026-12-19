@@ -6,7 +6,7 @@ Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factor
 
 ## Local build
 
-Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020136` means 2.1.36.
+Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020142` means 2.1.42.
 
 ```sh
 node build.mjs

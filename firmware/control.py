@@ -44,6 +44,46 @@ class Control:
         self.record_count = 0
         self.click = None
         self.shuffling = False
+        self.power = storage.power()
+        self.quiet = False
+        self.idle_at = None
+        self.unlock_at = None
+        self.wifi_pm = None
+
+    def active(self, now):
+        self.idle_at = now
+        if self.quiet:
+            if self.live:
+                self.hw.standby(False, self.dealer.position)
+            if self.wifi_pm:
+                self.wifi_pm(False)
+            self.quiet = False
+
+    def idle_power(self, now, busy):
+        d = self.dealer
+        if (self.idle_at is None or d.state!='idle' or d.moving or self.trial or
+                d.probe is not None or self.updating or self.click is not None or
+                (self.button_enabled and (self.key.raw is not False or self.key.stable is not False))):
+            self.idle_at = now
+            return False
+        minutes = self.diff(now,self.idle_at)//60000
+        standby, sleep = self.power
+        if sleep and minutes>=sleep and not busy:
+            return True
+        if standby and minutes>=standby and not self.quiet:
+            if self.live:
+                self.hw.standby(True, d.position)
+            if self.wifi_pm:
+                self.wifi_pm(True)
+            self.quiet = True
+        return False
+
+    def arm(self, now):
+        from board import Board
+        self.active(now)
+        self.hw = self.dealer.io = Board(self.saved, self.hw.button if self.button_enabled else None)
+        self.dealer.position = self.saved.PARK
+        self.live = True
 
     def checkpoint(self):
         d = self.dealer
@@ -70,6 +110,8 @@ class Control:
                       pending=d.pause_pending, serial=self.serial, trial=self.trial,
                       mine=self.tester==client, updating=self.updating, probe=d.probe)
         result['button_enabled'] = self.button_enabled
+        result['power'] = self.power
+        result['standby'] = self.quiet
         result['shuffle'] = self.shuffling
         if d.break_ms:
             result['break_ms'] = max(0,d.delay-self.diff(now,d.since)) if d.phase=='intermission' else d.break_ms
@@ -131,6 +173,7 @@ class Control:
         d.count = 0
 
     def begin(self, shuffle, now):
+        self.active(now)
         d, c = self.dealer, self.saved
         if shuffle:
             angles = pile_angles(c.PARK)
@@ -139,7 +182,7 @@ class Control:
             # The two-seat sequential plan repeats until the original total is reached.
             config = values(c)
             config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
-                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS)
+                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0)
             c = Profile(config)
         self.single = d.fixed_test = False
         self.shuffling = shuffle
@@ -157,6 +200,7 @@ class Control:
             raise ValueError('updating')
         self.click = None
         if op in ('stop','abort'):
+            self.idle_at = now
             self.stop(now, op=='abort')
             self.serial += 1
             return self.status(client, now)
@@ -168,11 +212,14 @@ class Control:
             raise ValueError('center')
         if self.trial and self.tester != client and op != 'center':
             raise ValueError('occupied')
+        if op in ('save','button','power','one','batch','probe','test','center'):
+            self.active(now)
         if op == 'probe' and self.live and d.state == 'idle':
             self.shuffling = False
             config=values(self.saved)
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
+            config['BRAKE_MS']=msg['params'].get('BRAKE_MS',config['BRAKE_MS'])
             d.probe_once(Profile(config),now)
             self.owner,self.last=client,now
         elif op == 'test' and self.live and d.state == 'idle':
@@ -190,6 +237,11 @@ class Control:
             self.tester, self.trial_at = client, now
         elif op == 'center' and self.live and d.state == 'idle':
             self.center_test(now)
+        elif op == 'power' and d.state=='idle' and not self.trial:
+            if msg['sleep'] and not self.button_enabled and msg.get('cycle') is not True:
+                raise ValueError('cycle')
+            self.storage.save_power(msg['standby'],msg['sleep'])
+            self.power = self.storage.power()
         elif op == 'button':
             if self.live or d.state != 'idle':
                 raise ValueError('locked_only')
@@ -199,23 +251,25 @@ class Control:
             if enabled != self.button_enabled:
                 from board import button_input
                 pin = button_input() if enabled else None
+                if not enabled and self.power[1]:
+                    self.storage.save_power(self.power[0],0)
+                    self.power = self.storage.power()
                 self.storage.save_button(enabled)
                 self.hw.button = pin
                 self.button_enabled = enabled
                 self.key, self.button_start = DealButton(self.diff), None
+                self.unlock_at = None
                 self.presses = 0
         elif op == 'arm' and self.allow_arm and not self.live and d.state == 'idle':
             if not self.can_arm():
                 raise ValueError('held')
-            from board import Board
-            self.hw = d.io = Board(self.saved, self.hw.button if self.button_enabled else None)
-            d.position = self.saved.PARK
-            self.live = True
+            self.arm(now)
         elif op == 'save' and d.state == 'idle':
             if not isinstance(msg.get('cfg'), dict):
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
-                             'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS')
+                             'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
+                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])
@@ -237,7 +291,9 @@ class Control:
                 if op == 'batch' and (type(target) is not int or not 2 <= target <= 162):
                     raise ValueError('count')
                 config = values(c)
-                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0)
+                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0, SEQ_OFFSET=0)
+                if op == 'one':
+                    config.update(EDGE_FEED=0,EDGE_BACK=0)
                 c = Profile(config)
                 self.single_seat = i
                 self.single = True
@@ -276,6 +332,16 @@ class Control:
             event = self.key.poll(down, now)
             if previous is False and self.key.stable is True:
                 self.presses += 1
+                if not self.live and self.allow_arm:
+                    self.unlock_at = self.key.since
+            if not self.live and self.unlock_at is not None and self.key.stable is False:
+                held = self.diff(self.key.since,self.unlock_at)
+                self.unlock_at = None
+                if 2000 <= held < 10000 and self.can_arm():
+                    self.arm(now)
+                    self.serial += 1
+                    self.click = self.button_start = None
+                    return
             if not self.live or self.trial or d.probe is not None:
                 self.button_start = None
                 event = None
@@ -319,7 +385,7 @@ class Control:
             self.serial+=1
             return
         if (self.owner and d.probe is None and d.phase=='feed' and
-                d.cfg.FEED_MS>1000 and self.diff(now,self.last)>5000):
+                d.delay>1000 and self.diff(now,self.last)>5000):
             self.stop(now, True)
             self.serial+=1
             return
