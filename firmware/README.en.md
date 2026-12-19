@@ -1,14 +1,18 @@
-# Orbit 128 Single-Outlet Card Dealer 2.1.50
+# Orbit Lite Single-Outlet Card Dealer 2.1.54
 
-**Feed time reduction** uses the planned card count including extras. By default it starts at 50% remaining and reaches 10% on the last card. Set the maximum to 0–40%, with zero disabling reduction. The first and last card boost applies after reduction. Reverse duration is independent. For example, reducing 290 ms by 10% gives 261 ms, then a 10% boost brings the last card to 287 ms.
+**Feed time reduction** starts based on the percentage of cards dealt (0–99%, default 50%). The total includes extras for seat 1. The preview shows the first card with a shorter base feed time after rounding to whole milliseconds. For example, 1% remaining now appears as 99% dealt.
+
+**Reverse before reduction** automatically doubles the base reverse time once. If card 45 is the first shorter feed, the reverse after card 44 lasts 180 ms instead of the usual 90 ms. If this occurs on the first card, the double reverse replaces the first-card reverse boost. This step is skipped when feed time never decreases or reverse time is zero.
+
+Set the maximum reduction to 0–40% (default 10%, zero disables it). The minimum feed time ranges from 20 ms to the base feed time and defaults to 20 ms. Once the base duration reaches this floor, it stays there. First and last card boosts apply afterwards. Reverse duration is independent. For a 108-card deal with a 320 ms base, 40% dealt, 30% maximum reduction and a 240 ms floor, the first shorter feed is card 45. A 40% boost on the last card brings its duration to 336 ms.
 
 **Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page polls every 2.5 seconds when idle and every 700 ms while running. Packet loss can occur while Wi-Fi remains connected.
 
-Under **Tuning → M2 roller → First and last cards**, set independent feed and reverse time increases. Each accepts 0% (off) or 10–100% in whole percentages. Times round to the nearest millisecond. The first and last cards share these values. A one-card game gets the increase once. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
+Under **Tuning → M2 roller → First and last cards**, set independent feed and reverse time increases. Each accepts 0% (off) or 10–100% in whole percentages. Card 1 receives the full boost. Each subsequent card loses one seventh of the configured boost until card 8 returns to base timing. The last card always receives the full boost once, even in short games. Times round to the nearest millisecond. The double reverse before reduction takes precedence over the opening reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
 
 [简体中文](README.md) · **English** · [Project overview](../README.en.md)
 
-Use the CyberBrick RC board with the feed roller on M2 and positioning servo on S1. The gears double the turntable angle. Orbit 128 uses the factory `bbl` motor driver and a two-slot loader. This source tree excludes personal network credentials, factory drivers and a complete flash image.
+Use the CyberBrick RC board with the feed roller on M2 and positioning servo on S1. The gears double the turntable angle. Orbit Lite uses the factory `bbl` motor driver and a two-slot loader. This source tree excludes personal network credentials, factory drivers and a complete flash image.
 
 **Language** · The controller follows the first Chinese or English entry in the browser's preferred languages and falls back to English. Choose **Auto**, **中文** or **English** in the header. Switching languages preserves settings and leaves the board running. Your choice applies to this browser and site. A different phone or device address may use another preference.
 
@@ -112,7 +116,7 @@ Lock the idle board before scanning, adding a network or updating firmware. The 
 - The board retains up to 10 networks across upgrades. Names take 1–32 bytes and passwords 8–63 bytes. After reboot it tries a new connection for about 20 seconds. Only successful changes are saved. On failure the previous settings remain.
 - **Connect** and **Forget** remain available for saved networks. Confirming ends the current job after any card in progress, locks the device and restarts it. Unsaved edits are lost. Requests cannot be submitted offline or during an update.
 - With one saved network the board connects directly. With several, it tries visible networks from strongest to weakest, then hidden or undetected networks. If all fail it starts its hotspot. It does not switch networks while dealing. Try [dealer.local](http://dealer.local/) or check the router for the new address.
-- The default hotspot is **Dealer-V2** with password `88888888`. Join it and open [192.168.4.1](http://192.168.4.1/). A previously forced hotspot returns to automatic selection after you connect to a saved network or successfully add one.
+- The default hotspot is **Orbit Lite** with password `88888888`. Join it and open [192.168.4.1](http://192.168.4.1/). A previously forced hotspot returns to automatic selection after you connect to a saved network or successfully add one.
 
 ## OTA updates
 

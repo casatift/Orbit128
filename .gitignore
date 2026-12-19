@@ -1,6 +1,7 @@
 *.key
 *.dealer
 !docs/Orbit128-v*.dealer
+!docs/OrbitLite-v*.dealer
 *.pdf
 *.step
 *.stp

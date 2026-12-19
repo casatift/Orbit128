@@ -1,20 +1,22 @@
-# Orbit 128 Automatic Card Dealer
+# Orbit Lite Automatic Card Dealer
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.50 OTA](https://casatift.github.io/Orbit128/Orbit128-v2.1.50.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.54 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.54.dealer) · [Controls and tuning](firmware/README.en.md)
 
-Orbit 128 uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–8 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
+Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–8 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
 **Preview** · USB installation has been simulated. Validation on a factory board is still pending. The installer targets CyberBrick RC **01.00.00.13** on ESP32-C3 and depends on the existing factory MicroPython runtime and motor drivers. This repository does not include the factory runtime or a flash image for blank chips.
 
-## Version 2.1.50
+## Version 2.1.54
 
 **Dealing, shuffling and fixed-count batch tests continue if the browser disconnects.** Keep the power switch within reach. Moving the table by hand while unpowered can cause a sudden turn on startup or unlock. Keep the area clear.
 
 - New installations park at 15°. Upgrades keep saved layouts for 1–8 players. A 9- or 10-player layout switches to the saved 8-player preset or eight evenly spaced seats starting at 15°. Check the player count and total before dealing.
 - With fast sequential returns, extras and the first round open at half the seat 1 offset. Later rounds use the full offset and start slowing down earlier.
-- Feed time decreases gradually over the last half of the stack by default. The last card gets a 10% reduction before the edge boost. Set maximum reduction to zero to disable it. The minimum gap after reverse is 50 ms.
+- The product and default hotspot are now called Orbit Lite. Upgrading keeps saved networks and deal settings.
+- Set the percentage dealt and minimum feed time. The preview shows the first shorter feed. The preceding card gets double reverse time once. A maximum reduction of zero disables this feature.
+- The first card receives the full configured boost. It tapers to zero by card 8, and the last card receives the full boost.
 - Device diagnostics track Wi-Fi losses and browser polling failures separately. The page polls less often while idle and retries after a missed poll.
 
 ## Version 2.1.42
@@ -32,9 +34,9 @@ The installer and the controller use the first Chinese or English entry in your 
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.50** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.54** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
-4. Join **Dealer-V2** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
+4. Join **Orbit Lite** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. After about 3 seconds S1 moves toward the park angle, which defaults to 15°. Check the direction before loading cards.
 
 If detection fails, open **Installation log**. The installer checks USB ID `303A:1001`, the chip and SHA-256 hashes of three factory files. It writes and verifies temporary files before changing the boot target. Reconnecting a board installed from this page lets you restore factory startup while keeping dealer settings and Wi-Fi data.
@@ -53,6 +55,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020150` in `firmware/build.txt` means 2.1.50. The installer also offers archived packages 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020154` in `firmware/build.txt` means 2.1.54. The installer also offers archived packages 2.1.50, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
 - Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

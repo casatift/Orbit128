@@ -26,10 +26,11 @@ async def test():
     current=int(build)
     def package(code):
         version='.'.join(str(int(code[i:i+2])) for i in (0,2,4))
-        return (root/f'docs/Orbit128-v{version}.dealer').read_bytes()
+        brand='OrbitLite' if int(code)>=20154 else 'Orbit128'
+        return (root/f'docs/{brand}-v{version}.dealer').read_bytes()
     latest=pack_update.package(current)
     assert latest==package(build)
-    previous={int(code):package(code) for code in ('020142','020136','020135','020132','020131','020130')}
+    previous={int(code):package(code) for code in ('020150','020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():

@@ -1,4 +1,4 @@
-"""Create an unsigned Orbit 128 application package with a SHA-256 checksum."""
+"""Create an unsigned Orbit Lite application package with a SHA-256 checksum."""
 import hashlib
 import sys
 from pathlib import Path

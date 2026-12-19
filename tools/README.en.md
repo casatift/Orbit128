@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English** · [Project overview](../README.en.md)
 
-Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factory CyberBrick RC board. If the board already runs a public Orbit 128 release, you can upload a firmware package on the **Device** tab.
+Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factory CyberBrick RC board. If the board already runs a public Orbit Lite release, you can upload a firmware package on the **Device** tab.
 
 ## Local build
 

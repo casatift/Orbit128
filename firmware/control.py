@@ -223,6 +223,7 @@ class Control:
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
             config['BRAKE_MS']=msg['params'].get('BRAKE_MS',config['BRAKE_MS'])
+            config['FADE_MIN_MS']=20  # A single probe can be shorter than the saved floor.
             cfg = Profile(config)
             self.active(now, motion=True)
             d.probe_once(cfg,now)
@@ -279,7 +280,7 @@ class Control:
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
                              'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS',
-                             'FADE_START','FADE_PCT')
+                             'FADE_START','FADE_PCT','FADE_MIN_MS')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])

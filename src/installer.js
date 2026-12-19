@@ -1,7 +1,7 @@
 const $=name=>document.getElementById(name)
 bindLabels({
- 'USB 未连接':'Disconnected','Orbit 128 自动发牌机装配线稿':'Orbit 128 card dealer assembly',
- 'Orbit 128　/　HS3 高速版自动发牌机　·　预览版':'Orbit 128 / HS3 high-speed card dealer · Preview',
+ 'USB 未连接':'Disconnected','Orbit Lite 自动发牌机装配线稿':'Orbit Lite card dealer assembly',
+ 'Orbit Lite　/　HS3 高速版自动发牌机　·　预览版':'Orbit Lite / HS3 high-speed card dealer · Preview',
  '固件安装':'Install firmware','固件版本':'Firmware version','连接主板':'Connect',
  '写入校验':'Write & verify','完成':'Finish','适配主板':'Board','原厂版本':'Factory version',
  '当前固件':'Current firmware','等待检测':'Waiting','断开电池、电机和舵机，只接 USB 数据线。':'Disconnect the battery, motor and servo. Use only a USB data cable.',
@@ -15,7 +15,7 @@ const variants=VARIANTS_DATA
 let bundle=base
 function selectBuild(){
  const k=$('version').value
- $('download').href='Orbit128-'+k+'.dealer'
+ $('download').href=$('version').selectedOptions[0].dataset.package
  $('download').title=t('下载 ','Download ')+k+t(' 固件包',' firmware')
  bundle={...base,...variants[k]}
 }
@@ -186,13 +186,13 @@ async function action(){
    info=await check()
    busy=false
    const restore=info==='restore'
-   $('current').textContent=restore?t('Orbit 128 · 已安装','Orbit 128 · Installed'):t('CyberBrick RC · 原厂','CyberBrick RC · Factory')
+   $('current').textContent=restore?t('Orbit Lite · 已安装','Orbit Lite · Installed'):t('CyberBrick RC · 原厂','CyberBrick RC · Factory')
    state(t('主板已连接','Connected'),restore?t('原厂启动备份校验通过。恢复后会保留发牌机文件和网络设置。','Factory backup verified. Restoring keeps dealer files and network settings.'):t('原厂驱动校验通过。请保持外设断开，写入期间不要拔出 USB。','Factory drivers verified. Leave peripherals disconnected and keep USB plugged in.'),'ok')
-   buttons(restore?t('恢复原厂启动','Restore factory boot'):info==='resume'?t('重新启用 Orbit 128','Reactivate Orbit 128'):t('安装 ','Install ')+$('version').value)
+   buttons(restore?t('恢复原厂启动','Restore factory boot'):info==='resume'?t('重新启用 Orbit Lite','Reactivate Orbit Lite'):t('安装 ','Install ')+$('version').value)
    return
   }
   const restore=info==='restore'
-  if(!await ask(restore?t('恢复原厂启动？','Restore factory boot?'):t('安装 Orbit 128？','Install Orbit 128?'),restore?t('重新上电后将运行原厂 RC 程序。主板仍保留发牌机数据。','The factory RC program will run after the next power cycle. Dealer data stays on the board.'):t('请确认已断开电池、电机和舵机。写入完成后需要重新插拔 USB。','Disconnect the battery, motor and servo before continuing. Reconnect USB once installation finishes.')))return
+  if(!await ask(restore?t('恢复原厂启动？','Restore factory boot?'):t('安装 Orbit Lite？','Install Orbit Lite?'),restore?t('重新上电后将运行原厂 RC 程序。主板仍保留发牌机数据。','The factory RC program will run after the next power cycle. Dealer data stays on the board.'):t('请确认已断开电池、电机和舵机。写入完成后需要重新插拔 USB。','Disconnect the battery, motor and servo before continuing. Reconnect USB once installation finishes.')))return
   step(1)
   buttons(restore?t('正在恢复','Restoring'):t('正在安装','Installing'))
   state(t('USB 已连接','USB connected'),t('请保持此页面打开，暂时不要拔出 USB。','Keep this page open and leave USB connected.'),'ok')
@@ -204,8 +204,8 @@ async function action(){
   log(t('启动入口校验通过，串口已关闭','Boot file verified. Serial port closed.'))
   progress(t('写入校验完成','Write verified'),100)
   step(2)
-  $('current').textContent=restore?t('RC · 待重新上电','RC · Restart required'):t('Orbit 128 · 待重新上电','Orbit 128 · Restart required')
-  state(t('可以拔线','Safe to unplug'),restore?t('请拔下再接入 USB，确认已恢复原厂 RC 启动。','Reconnect USB and confirm the factory RC program starts.'):t('请重新插拔 USB。首次安装后连接 Dealer-V2，密码 88888888，打开 http://192.168.4.1/ 核对版本。','Reconnect USB. For a first install, join Dealer-V2 with password 88888888 and open http://192.168.4.1/ to check the version.'),'ok')
+  $('current').textContent=restore?t('RC · 待重新上电','RC · Restart required'):t('Orbit Lite · 待重新上电','Orbit Lite · Restart required')
+  state(t('可以拔线','Safe to unplug'),restore?t('请拔下再接入 USB，确认已恢复原厂 RC 启动。','Reconnect USB and confirm the factory RC program starts.'):t('请重新插拔 USB。首次安装后连接 Orbit Lite，密码 88888888，打开 http://192.168.4.1/ 核对版本。','Reconnect USB. For a first install, join Orbit Lite with password 88888888 and open http://192.168.4.1/ to check the version.'),'ok')
   busy=false
   buttons(t('重新连接','Reconnect'))
  }catch(e){
@@ -231,7 +231,7 @@ $('release').onclick=async()=>{
 }
 window.addEventListener('beforeunload',e=>{if(device){e.preventDefault();e.returnValue=true}})
 function localize(){
- document.title=t('Orbit 128 · 固件安装','Orbit 128 · Firmware installer')
+ document.title=t('Orbit Lite · 固件安装','Orbit Lite · Firmware installer')
  selectBuild()
  if(!navigator.serial||!isSecureContext||!crypto.subtle){
  $('action').disabled=true

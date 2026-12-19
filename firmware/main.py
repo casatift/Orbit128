@@ -13,7 +13,8 @@ from control import Control, DryBoard
 from dealer import home_angles, HOME_FRAME_MS
 from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi
 
-# OTA keeps the original device settings.py, including its old AP key.
+# OTA keeps settings.py. Migrate the old default without changing custom SSIDs.
+AP_NAME = 'Orbit Lite' if settings.AP_NAME == 'Dealer-V2' else settings.AP_NAME
 AP_PASSWORD = '88888888'
 
 
@@ -81,9 +82,9 @@ def access_point():
     ap.active(False)
     ap.active(True)
     try:
-        ap.config(ssid=settings.AP_NAME, security=3, key=AP_PASSWORD)
+        ap.config(ssid=AP_NAME, security=3, key=AP_PASSWORD)
     except (TypeError, AttributeError, ValueError, OSError):
-        ap.config(essid=settings.AP_NAME, authmode=3, password=AP_PASSWORD)
+        ap.config(essid=AP_NAME, authmode=3, password=AP_PASSWORD)
     ap.ifconfig(('192.168.4.1','255.255.255.0','192.168.4.1','192.168.4.1'))
     return ap
 
@@ -181,7 +182,7 @@ def connect():
         except OSError:
             pass
         sta.active(False)
-    return hotspot, dict(mode='ap',ssid=settings.AP_NAME,saved=names,
+    return hotspot, dict(mode='ap',ssid=AP_NAME,saved=names,
                                 manual=manual,failed=failed or (not manual and bool(names)))
 
 
@@ -282,7 +283,7 @@ async def run():
             if not f.read(15).startswith(b'<!doctype html>'):
                 raise ValueError('html')
         loader.ready()
-        print(settings.AP_NAME, address, 'locked', ap.active(), gc.mem_free())
+        print(AP_NAME, address, 'locked', ap.active(), gc.mem_free())
         while True:
             now = time.ticks_ms()
             app.tick(now)

@@ -7,7 +7,7 @@ DEFAULTS = dict(SEATS=(15,45,75,105,135,165), CARDS_EACH=1,
                 PARK=15, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
                 DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0,
                 EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=DEFAULT_BRAKE_MS, SEQ_OFFSET=0,
-                RETURN_DELAY_MS=0, FADE_START=50, FADE_PCT=10)
+                RETURN_DELAY_MS=0, FADE_START=50, FADE_PCT=10, FADE_MIN_MS=20)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
 MAX_BYTES = 1536
@@ -154,6 +154,7 @@ class Storage:
             data['RETURN_DELAY_MS'] = saved[7] if len(saved)>7 else 0
             data['FADE_START'] = saved[8] if len(saved)>8 else DEFAULTS['FADE_START']
             data['FADE_PCT'] = saved[9] if len(saved)>9 else DEFAULTS['FADE_PCT']
+            data['FADE_MIN_MS'] = saved[10] if len(saved)>10 else DEFAULTS['FADE_MIN_MS']
             if len(saved)>3:
                 del saved[3:]
             # Read global tuning from the old active preset before retiring it.
@@ -227,7 +228,7 @@ class Storage:
         presets[str(len(cfg.SEATS))].extend([data.pop('EDGE_FEED'),data.pop('EDGE_BACK'),
                                             data.pop('BRAKE_MS'),data.pop('SEQ_OFFSET'),
                                             data.pop('RETURN_DELAY_MS'),data.pop('FADE_START'),
-                                            data.pop('FADE_PCT')])
+                                            data.pop('FADE_PCT'),data.pop('FADE_MIN_MS')])
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)

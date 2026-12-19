@@ -2,7 +2,7 @@
 
 **简体中文** · [English](README.en.md) · [项目首页](../README.md)
 
-原厂 CyberBrick RC 主板请先用 [USB 刷机页](https://casatift.github.io/Orbit128/) 安装。已使用 Orbit 128 公开版的设备可在「设备」页上传 OTA 包。
+原厂 CyberBrick RC 主板请先用 [USB 刷机页](https://casatift.github.io/Orbit128/) 安装。已使用 Orbit Lite 公开版的设备可在「设备」页上传 OTA 包。
 
 ## 本地构建
 

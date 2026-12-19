@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbit 128</title><style>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbit Lite</title><style>
  :root { --bg-page: #F7F7F5; --bg-card: #FFFFFF; --border-hairline: #E8E8E4; --border-divider: #EFEFEA; --ink-primary: #141413; --ink-secondary: #787872; --ink-muted: #A1A19A; --accent-online: #1E7E5A; --accent-stop: #C93B2B; } * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; } body { margin: 0; background-color: var(--bg-page); color: var(--ink-primary); font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; line-height: 1.5; } .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; } .tab-panel { display: none !important; } .tab-panel.active { display: block !important; } .surface-card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 12px; } button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; border-radius: 8px; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease; cursor: pointer; user-select: none; white-space: nowrap; } button:disabled { opacity: 0.38; cursor: not-allowed; } .btn-primary { background: #141413; color: #FFFFFF; border: 1px solid #141413; } .btn-primary:hover:not(:disabled) { background: #2A2A28; border-color: #2A2A28; } .btn-outline { background: #FFFFFF; color: #141413; border: 1px solid var(--border-hairline); } .btn-outline:hover:not(:disabled) { background: #F7F7F5; border-color: #D2D2CA; } .btn-stop { background: #FFFFFF; color: #787872; border: 1px solid var(--border-hairline); } .btn-stop:hover:not(:disabled), .btn-stop.is-active { color: var(--accent-stop); border-color: var(--accent-stop); background: #FFFFFF; } .field { background: #FFFFFF; border: 1px solid var(--border-hairline); border-radius: 8px; color: var(--ink-primary); font-size: 13px; outline: none; transition: border-color 150ms ease; } .field:focus { border-color: var(--ink-primary); } input[type="range"].precision-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 2px; background: #E5E5E0; border-radius: 999px; outline: none; cursor: pointer; } input[type="range"].precision-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #141413; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #141413; transition: transform 140ms ease; } input[type="range"].precision-slider::-webkit-slider-thumb:hover { transform: scale(1.15); } input[type="range"].precision-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #141413; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #141413; } .switch-pill { position: relative; width: 40px; height: 22px; border-radius: 999px; background: #E2E2DC; border: none; cursor: pointer; transition: background-color 180ms ease; flex-shrink: 0; } .switch-pill:checked { background: #141413; } .switch-pill::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; transition: transform 180ms ease; } .switch-pill:checked::after { transform: translateX(18px); } input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } input[type="number"] { -moz-appearance: textfield; } #toast { transition: opacity 180ms ease, transform 180ms ease; } 
 [hidden],#msg:empty,#tallies:empty{display:none!important}
 body{font-size:14px;padding-bottom:65px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
@@ -79,6 +79,9 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
 #edges,#fade{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
+#fade>.row{flex-wrap:wrap;margin-bottom:12px}
+#fade h2{margin:0}
+#fadeAt{font-variant-numeric:tabular-nums;color:inherit}
 #edgeInfo{display:block;margin:0 0 10px}
 #device .field{width:100%;height:39px;font-size:13px}
 #device label,#link,#fileName,#device p{font-size:12px;color:#70706a}
@@ -173,7 +176,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 <header><div class="wrap bar">
 <div class="brand"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
 <path d="M8 1.2C8 1.2 2.4 6.1 2.4 9.6C2.4 11.7 4 13.1 5.8 13.1C6.7 13.1 7.4 12.7 7.8 12.1L6.7 14.8H9.3L8.2 12.1C8.6 12.7 9.3 13.1 10.2 13.1C12 13.1 13.6 11.7 13.6 9.6C13.6 6.1 8 1.2 8 1.2Z"/>
-</svg>Orbit 128 <small id="build" class="mono"></small></div>
+</svg>Orbit Lite <small id="build" class="mono"></small></div>
 <nav aria-label="页面"><button data-tab="deal" class="on">发牌</button><button data-tab="seats">座位</button><button data-tab="tune">调校</button><button data-tab="device">设备</button></nav>
 <div class="row"><span id="connection">等待连接</span><select id="language" aria-label="语言 / Language"><option value="auto">Auto</option><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option></select></div></div>
 <div class="strip top"><div class="wrap bar">
@@ -225,7 +228,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 </section>
 <section id="tune" hidden>
 <article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div><small id="leadInfo"></small>
-<div id="fade"><h2>送牌时间渐减</h2><div id="fadeFields"></div><small id="fadeInfo"></small></div>
+<div id="fade"><div class="row"><h2>送牌时间渐减</h2><small id="fadeAt" aria-live="polite"></small></div><div id="fadeFields"></div><small id="fadeInfo"></small></div>
 <div id="edges"><h2>首张与末张</h2><div id="boost"></div><small id="edgeInfo"></small></div></div><button id="probe">试送一张</button></article>
 <article class="surface-card spread"><div><h2>S1 转台</h2><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
 <button class="save btn-primary">保存设置</button></section>
@@ -337,8 +340,9 @@ const fields=[
  ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
  ['EDGE_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
  ['EDGE_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
- ['FADE_START','开始时剩余牌量 %',1,100,1,'Start at remaining'],
+ ['FADE_START','已发比例 %',0,99,1,'Cards dealt'],
  ['FADE_PCT','最大渐减 %',0,40,1,'Max reduction'],
+ ['FADE_MIN_MS','最低送牌时间 ms',20,Number.MAX_SAFE_INTEGER,1,'Min feed time'],
  ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
  ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
  ['SEQ_OFFSET','1 号位回程偏移 °',-10,0,.5,'Seat 1 return offset'],
@@ -349,8 +353,8 @@ fields.forEach(([key,title,min,max,step=1],i)=>{
  const edge=key.startsWith('EDGE_')
  $(edge?'boost':key.startsWith('FADE_')?'fadeFields':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
- r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;leadInfo();changed()}
- n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key);leadInfo()})
+ r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;changed()}
+ n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
 })
 function labelFields(){
  for(const [key,title,,,,en] of fields){
@@ -375,16 +379,41 @@ function syncRange(k){
  if(k==='FEED_MS')r.max=Math.max(600,+n.value)
  r.value=k.startsWith('EDGE_')?Math.max(0,+n.value-9):n.value
 }
+// Keep the saved percentage remaining compatible with older firmware.
+function remaining(){return 100-$('FADE_START').valueAsNumber}
+function fadePlan(total,base,cut,min){
+ const span=Math.max(1,Math.ceil(total*remaining()/100)-1)
+ const scale=100*span
+ let first=0,end=base
+ if(total>1 && cut && min<base){
+  // Match Dealer.base_feed including rounding to whole milliseconds.
+  for(let step=1;step<=span;step++){
+   end=Math.max(min,Math.floor((base*(scale-step*cut)+scale/2)/scale))
+   if(!first&&end<base)first=total-span+step
+   if(end===min)break
+  }
+ }
+ return {first,end}
+}
 function leadInfo(){
  const boost=$('edgeInfo'),keys=['EDGE_FEED','EDGE_BACK']
- const valid=['FADE_START','FADE_PCT','FEED_MS'].every(k=>$(k).validity.valid)
  const base=+$('FEED_MS').value,cut=+$('FADE_PCT').value
- const end=Math.max(20,Math.round(base*(100-cut)/100))
- $('fadeInfo').textContent=!valid?errors.fade:!cut?t('已关闭','Off'):
-  t('多张连发基础时间 ','Multi-card base ')+base+' → '+end+' ms · '+t('0% 关闭','0% off')
+ const floor=$('FADE_MIN_MS'),range=$('rFADE_MIN_MS')
+ if($('FEED_MS').validity.valid&&base>=20){
+  floor.max=range.max=base
+  if(floor.validity.valid)syncRange('FADE_MIN_MS')
+ }
+ const total=+$('n').value*+$('cards').value+ +$('extra').value
+ const error=!total||!['cards','extra','FEED_MS'].every(k=>$(k).validity.valid)?'—':
+  !floor.validity.valid?errors.fade_min:
+  !$('FADE_START').validity.valid||!$('FADE_PCT').validity.valid?errors.fade:''
+ const {first,end}=error?{}:fadePlan(total,base,cut,+floor.value)
+ $('fadeAt').textContent=error?'':!cut?t('已关闭','Off'):!first?t('本局不渐减','No reduction'):
+  t('第 '+first+' 张开始 · 共 '+total+' 张','From card '+first+' of '+total)
+ $('fadeInfo').textContent=error||t('基础送牌时间 ','Base feed ')+base+(first?' → '+end:'')+' ms · '+t('最大渐减 0% 关闭','0% reduction disables fade')
  for(const k of keys)$('r'+k).setAttribute('aria-valuetext',$(k).value+'%')
  if(keys.some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))boost.textContent=errors.edge
- else if(!valid||!$('BACK_MS').validity.valid)boost.textContent='—'
+ else if(error||!$('BACK_MS').validity.valid)boost.textContent='—'
  else{
   const adjusted=(ms,k)=>Math.round(+$(ms).value*(100+ +$(k).value)/100)
   boost.textContent=t('首张 ','First ')+adjusted('FEED_MS','EDGE_FEED')+' ms · '+t('末张 ','Last ')+Math.round(end*(100+ +$('EDGE_FEED').value)/100)+' ms · '+t('退牌 ','Reverse ')+adjusted('BACK_MS','EDGE_BACK')+' ms'
@@ -495,7 +524,7 @@ function showSeats(a){
  labelSeats()
  if(previousSeat && +previousSeat<a.length)$('seatPick').value=previousSeat
 }
-function changed(){dirty=true;render()}
+function changed(){dirty=true;leadInfo();render()}
 $('patterns').onchange=changed
 all('#deal .adjust,#powerPanel [data-d]').forEach(b=>b.onclick=()=>{
  const field=b.parentElement.querySelector('input')
@@ -628,10 +657,10 @@ function receive(r){
   presets=r.presets
   document.querySelector('#patterns input[value="'+(r.cfg.DEAL_MODE||0)+'"]').checked=true
   if(fields.some(([key])=>!(key in r.cfg)))throw Error('reload')
-  fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):r.cfg[key])
+  fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):key==='FADE_START'?100-r.cfg[key]:r.cfg[key])
   fields.forEach(([key])=>syncRange(key))
-  leadInfo()
   $('n').value=r.cfg.SEATS.length;$('cards').value=r.cfg.CARDS_EACH;$('extra').value=r.cfg.EXTRA_FIRST;showSeats(relative(r.cfg.SEATS))
+  leadInfo()
   dirty=false;initialized=true
  }
  if(r.network){
@@ -653,7 +682,8 @@ function showNetwork(r){
   $('build').textContent=$('version').textContent.split(" ").pop()
 }
 const errors={
- get fade(){return t('剩余牌量 1 至 100%，最大渐减 0 至 40%','Remaining 1–100%, reduction 0–40%')},
+ get fade(){return t('已发比例 0 至 99%，最大渐减 0 至 40%','Dealt 0–99%, reduction 0–40%')},
+ get fade_min(){return t('最低送牌时间须在 20 ms 和基础送牌时间之间','Minimum must be between 20 ms and the base feed time')},
  get power(){return t('休眠时间须晚于节能待机','Sleep must start after standby.')},
  get cycle(){return t('请确认重新上电唤醒','Confirm power-cycle wake.')},
  get return_delay(){return t('回程送牌延后须为 0 至 500 毫秒的整数','Enter a whole number from 0 to 500 ms for the return feed delay.')},
@@ -915,7 +945,7 @@ function config(kind){
   const input=$(key)
   if(key.startsWith('EDGE_')&&+input.value>0&&+input.value<10)return say(errors.edge)
   if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+$('r'+key).getAttribute('aria-label')+'.'))
-  cfg[key]=input.valueAsNumber
+  cfg[key]=key==='FADE_START'?remaining():input.valueAsNumber
  }
  if(kind!=='test')cfg.SPEED=-cfg.SPEED
  if(kind==='save'){

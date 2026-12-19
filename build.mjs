@@ -10,9 +10,10 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=[current,...['020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
+const builds=[current,...['020150','020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
+const filename=(ver,build)=> (Number(build)<20154?'Orbit128-':'OrbitLite-')+ver+'.dealer'
 function archived(ver,build){
- const pkg=read('docs/Orbit128-'+ver+'.dealer')
+ const pkg=read('docs/'+filename(ver,build))
  const body=pkg.subarray(0,-32)
  if(body.toString('ascii',0,8)!=='ORBIT128'||!digest(body).equals(pkg.subarray(-32)))throw Error('Invalid '+ver)
  let offset=8+4*(names.length-3)
@@ -29,7 +30,7 @@ function archived(ver,build){
 const options=[]
 for(const build of builds){
  const ver='v'+[0,2,4].map(i=>Number(build.slice(i,i+2))).join('.')
- options.push('<option>'+ver+'</option>')
+ options.push('<option data-package="'+filename(ver,build)+'">'+ver+'</option>')
  const archive=build===current?null:archived(ver,build)
  const contents=names.map((name,i)=>{
   if(archive&&i>=3)return archive[i-3]
@@ -49,7 +50,7 @@ for(const build of builds){
  parts.forEach((part,i)=>header.writeUInt32BE(part.length,8+i*4))
  const body=Buffer.concat([header,...parts])
  if(!parts.every(p=>p.length)||body.length+32>150000||body.length+32<=1024)throw Error('Invalid OTA size')
- write('docs/Orbit128-'+ver+'.dealer',Buffer.concat([body,digest(body)]))
+ write('docs/'+filename(ver,build),Buffer.concat([body,digest(body)]))
 }
 // Keep the device page standalone, including when packaged by pack_update.py.
 const locale=read('firmware/index.html','utf8').match(/\/\/ BEGIN shared locale([\s\S]+?)\/\/ END shared locale/)
@@ -57,7 +58,7 @@ if(!locale)throw Error('Missing browser language helper')
 const js=locale[1]+read('src/serial.js','utf8')+'\n'+read('src/installer.js','utf8')
  .replace('BUNDLE_DATA',()=>JSON.stringify(base)).replace('VARIANTS_DATA',()=>JSON.stringify(variants))
 const html=read('src/page.html','utf8').replace('IMAGE_DATA',()=>read('src/orbit.png').toString('base64'))
- .replace('VERSION_OPTIONS',options.join('')).replace('OTA_PATH','Orbit128-'+Object.keys(variants)[0]+'.dealer')
+ .replace('VERSION_OPTIONS',options.join('')).replace('OTA_PATH',filename(Object.keys(variants)[0],current))
  .replace('INSTALL_SCRIPT',()=>js)
 write('docs/index.html',html)
-console.log('Orbit 128',Object.keys(variants),Buffer.byteLength(html),'bytes')
+console.log('Orbit Lite',Object.keys(variants),Buffer.byteLength(html),'bytes')

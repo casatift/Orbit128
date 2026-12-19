@@ -70,6 +70,8 @@ def validate(c):
     if (type(c.FADE_START) is not int or not 1 <= c.FADE_START <= 100 or
             type(c.FADE_PCT) is not int or not 0 <= c.FADE_PCT <= 40):
         raise ValueError('fade')
+    if type(c.FADE_MIN_MS) is not int or not 20 <= c.FADE_MIN_MS <= c.FEED_MS:
+        raise ValueError('fade_min')
     if type(c.RETURN_DELAY_MS) is not int or not 0 <= c.RETURN_DELAY_MS <= 500:
         raise ValueError('return_delay')
     if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
@@ -145,13 +147,13 @@ class Dealer:
         c = self.cfg
         if not c.FADE_PCT or self.target < 2 or self.probe is not None:
             return c.FEED_MS
-        # The threshold card stays at baseline. The final card gets the full cut.
+        # FADE_START remains the percentage left on the device for older profiles.
         span = max(1, (self.target * c.FADE_START + 99) // 100 - 1)
         step = index - (self.target - 1 - span)
         if step <= 0:
             return c.FEED_MS
         scale = 100 * span
-        return max(20, (c.FEED_MS * (scale - step*c.FADE_PCT) + scale//2) // scale)
+        return max(c.FADE_MIN_MS, (c.FEED_MS * (scale - step*c.FADE_PCT) + scale//2) // scale)
 
     def move(self, target, now, wrap=False, next_card=False):
         c = self.cfg
@@ -311,9 +313,17 @@ class Dealer:
     def feed(self, now):
         c = self.cfg
         forward, self.reverse_ms = self.base_feed(self.count), c.BACK_MS
-        if self.probe is None and (self.count == 0 or self.count == self.target - 1):
-            forward += (forward * c.EDGE_FEED + 50) // 100
-            self.reverse_ms += (self.reverse_ms * c.EDGE_BACK + 50) // 100
+        # Use the rounded base times so the reset matches the first shorter feed.
+        if (self.probe is None and c.BACK_MS and c.FADE_PCT and
+                self.count + 1 < self.target and forward == c.FEED_MS and
+                self.base_feed(self.count + 1) < forward):
+            self.reverse_ms = 2 * c.BACK_MS
+        # Seven equal steps to zero at card 8. The last card always gets full boost.
+        weight = 7 if self.count == self.target - 1 else 7 - self.count
+        if self.probe is None and weight > 0:
+            forward += (forward * c.EDGE_FEED * weight + 350) // 700
+            back_extra = (c.BACK_MS * c.EDGE_BACK * weight + 350) // 700
+            self.reverse_ms = max(self.reverse_ms, c.BACK_MS + back_extra)
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)
         self.wait('feed', now, forward)
