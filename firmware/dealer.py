@@ -67,11 +67,8 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
-    if (type(c.FADE_START) is not int or not 1 <= c.FADE_START <= 100 or
-            type(c.FADE_PCT) is not int or not 0 <= c.FADE_PCT <= 40):
-        raise ValueError('fade')
-    if type(c.FADE_MIN_MS) is not int or not 20 <= c.FADE_MIN_MS <= c.FEED_MS:
-        raise ValueError('fade_min')
+    if type(c.HOLD_MS) is not int or not 0 <= c.HOLD_MS <= 1000:
+        raise ValueError('hold')
     if type(c.RETURN_DELAY_MS) is not int or not 0 <= c.RETURN_DELAY_MS <= 500:
         raise ValueError('return_delay')
     if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
@@ -125,6 +122,7 @@ class Dealer:
         self.probe = None
         self.fixed_test = False
         self.feed_elapsed = 0
+        self.hold = 0
         self.position = cfg.PARK
         self.home_steps = None
         self.moving = False
@@ -145,17 +143,21 @@ class Dealer:
 
     def base_feed(self, index):
         c = self.cfg
-        if not c.FADE_PCT or self.target < 2 or self.probe is not None:
+        if not c.CURVE or self.probe is not None:
             return c.FEED_MS
-        # FADE_START remains the percentage left on the device for older profiles.
-        span = max(1, (self.target * c.FADE_START + 99) // 100 - 1)
-        step = index - (self.target - 1 - span)
-        if step <= 0:
-            return c.FEED_MS
-        scale = 100 * span
-        return max(c.FADE_MIN_MS, (c.FEED_MS * (scale - step*c.FADE_PCT) + scale//2) // scale)
+        card = index + 1
+        start, ms, flags = c.CURVE[0]
+        for i in range(1,len(c.CURVE)):
+            stop, end, mode = c.CURVE[i]
+            if card < stop:
+                if flags & 2:
+                    span = stop-start
+                    return (ms*(stop-card) + end*(card-start) + span//2)//span
+                return ms
+            start, ms, flags = stop, end, mode
+        return ms
 
-    def move(self, target, now, wrap=False, next_card=False):
+    def move(self, target, now, wrap=False, next_card=False, park=False):
         c = self.cfg
         self.return_delay = 0
         self.return_ready = None
@@ -167,6 +169,10 @@ class Dealer:
         self.origin, self.goal = self.position, target
         distance = abs(target - self.position)
         self.moving = distance > 0
+        # Dwell after feed and final aim. Reverse can run while S1 holds its last command.
+        self.hold = 0
+        if self.moving and (wrap or park) and c.DEAL_MODE == SEQUENTIAL and len(c.SEATS)>1 and self.position == c.SEATS[-1]:
+            self.hold = c.HOLD_MS
         self.lead_ms = 0
         if not self.moving:
             return
@@ -210,6 +216,12 @@ class Dealer:
         if not self.moving:
             return True
         t = self.diff(now, self.started)
+        if self.hold:
+            if t < self.hold:
+                return False
+            self.hold = 0
+            self.started = self.written = now
+            t = 0
         left = self.duration - t
         if left <= 0.001:
             self.position, self.moving = self.goal, False
@@ -274,6 +286,7 @@ class Dealer:
             self.tallies = None
             self.io.brake()
             self.fixed_test = False
+            self.hold = 0
             self.moving = self.pause_pending = False
             self.aiming = False
             self.stop_pending = False
@@ -313,11 +326,12 @@ class Dealer:
     def feed(self, now):
         c = self.cfg
         forward, self.reverse_ms = self.base_feed(self.count), c.BACK_MS
-        # Use the rounded base times so the reset matches the first shorter feed.
-        if (self.probe is None and c.BACK_MS and c.FADE_PCT and
-                self.count + 1 < self.target and forward == c.FEED_MS and
-                self.base_feed(self.count + 1) < forward):
-            self.reverse_ms = 2 * c.BACK_MS
+        # Extend this reverse only when the next card starts a marked segment.
+        if self.probe is None and c.BACK_MS and self.count+1 < self.target:
+            for start, _, flags in c.CURVE:
+                if start == self.count+2 and flags & 1:
+                    self.reverse_ms = 2 * c.BACK_MS
+                    break
         # Seven equal steps to zero at card 8. The last card always gets full boost.
         weight = 7 if self.count == self.target - 1 else 7 - self.count
         if self.probe is None and weight > 0:
@@ -335,7 +349,7 @@ class Dealer:
             self.arrived = now
             return
         if self.count + 1 >= self.target:
-            self.move(self.cfg.PARK, now)
+            self.move(self.cfg.PARK, now, park=True)
         elif not self.pause_pending:
             self.aim_card(self.count + 1, now, True)
         self.arrived = now
@@ -402,7 +416,7 @@ class Dealer:
         if self.moving:
             if self.advance(now):
                 self.since = now
-            elif p != 'turn' or not self.lead_ms or self.duration - self.diff(now, self.started) > self.lead_ms:
+            elif self.hold or p != 'turn' or not self.lead_ms or self.duration - self.diff(now, self.started) > self.lead_ms:
                 return
         # A real turn with overlap replaces the settle delay. Always respect card spacing.
         if (p != 'turn' or not self.lead_ms) and self.diff(now, self.since) < self.delay:

@@ -78,10 +78,25 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]{display:block;height:28px;background:linear-gradient(#e5e5e0,#e5e5e0) no-repeat center/100% 2px;margin-bottom:7px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
-#edges,#fade{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
-#fade>.row{flex-wrap:wrap;margin-bottom:12px}
-#fade h2{margin:0}
-#fadeAt{font-variant-numeric:tabular-nums;color:inherit}
+#edges,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
+#curve h2{margin:0;font-size:16px;font-weight:600;color:inherit}
+#segments{background:#f7f7f5;border:1px solid #e8e8e4;border-radius:16px;padding:3px 8px;font-size:12px}
+#plot{background:#f7f7f5;border-radius:10px;padding:10px;margin:12px 0 16px}
+#graph{width:100%;height:126px;display:block;touch-action:none;cursor:crosshair;user-select:none}
+#graph circle{cursor:move}
+#points .grab input[type=number]{border-color:#141413;background:#f7f7f5}
+.pt{display:grid;grid-template-columns:1fr 1.22fr 1.05fr .75fr 27px;gap:4px;align-items:center;text-align:center}
+#heads{font-size:12px;color:#676761;line-height:16px;margin-bottom:8px}
+#points .pt{min-height:52px;border-top:1px solid #efefea}
+#tune #points input[type=number]{width:100%;height:35px;text-align:center;padding:0 2px;font-size:14px;appearance:textfield}
+#points input::-webkit-inner-spin-button{appearance:none}
+#points input[readonly]{background:#f7f7f5;color:#70706a}
+#points label{display:grid;place-items:center;height:42px}
+#points input[type=checkbox]{width:19px;height:19px;accent-color:#141413;cursor:pointer}
+#points button{border:none;padding:0;font-size:20px}
+#addPoint{width:100%;margin:6px 0 10px}
+#curve small{display:block;line-height:1.7}
+#curveError{font-size:12px;font-weight:600}
 #edgeInfo{display:block;margin:0 0 10px}
 #device .field{width:100%;height:39px;font-size:13px}
 #device label,#link,#fileName,#device p{font-size:12px;color:#70706a}
@@ -228,9 +243,18 @@ progress{width:100%;height:5px;accent-color:#141413}
 </section>
 <section id="tune" hidden>
 <article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div><small id="leadInfo"></small>
-<div id="fade"><div class="row"><h2>送牌时间渐减</h2><small id="fadeAt" aria-live="polite"></small></div><div id="fadeFields"></div><small id="fadeInfo"></small></div>
+<div id="curve">
+<div class="row"><h2>送牌时间</h2><span id="segments"></span></div>
+<small id="curveTotal"></small><small>双击曲线加点。拖动圆点，左右改张号，上下改时间。</small>
+<div id="plot"><div class="row"><small id="cursor"></small><b class="mono" id="readMs"></b></div>
+<svg id="graph" role="slider" tabindex="0" aria-valuemin="1" aria-label="基础送牌时间"></svg></div>
+<div class="pt" id="heads"><span>起始张号</span><span>送牌 ms</span><span>完全退牌</span><span>渐变</span></div>
+<div id="points"></div><p id="curveError" role="alert"></p>
+<button id="addPoint" class="btn-primary">＋ 添加分段</button>
+<small id="reverseNote"></small><small>渐变到下一段，未勾选则保持不变。首尾补偿另算。</small>
+</div>
 <div id="edges"><h2>首张与末张</h2><div id="boost"></div><small id="edgeInfo"></small></div></div><button id="probe">试送一张</button></article>
-<article class="surface-card spread"><div><h2>S1 转台</h2><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
+<article class="surface-card spread"><div><h2>S1 转台</h2><p id="gearInfo" class="muted"></p><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
 <button class="save btn-primary">保存设置</button></section>
 <section id="device" hidden>
 <article class="surface-card stack"><div><h2>Wi-Fi 设置</h2><p id="link"></p></div>
@@ -255,6 +279,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 <article class="surface-card stack"><div class="row"><h2>OTA 固件升级</h2><small id="version" class="mono"></small></div>
 <div><small>固件包 · 支持重刷与降级</small><label class="file"><input type="file" id="file" accept=".dealer"><span>选择文件</span><span id="fileName">未选择任何文件</span></label></div>
 <progress id="upload" hidden></progress><button class="btn-primary" id="ota">上传并升级</button><p id="safe"></p></article>
+<article class="surface-card row"><div><h2 id="driveTitle"></h2><p id="driveNote"></p></div><input type="checkbox" class="switch-pill" id="gear270" role="switch" aria-label="S1 270° · 36/24"></article>
 <article class="surface-card row"><div><h2>实体按钮 · S3</h2><p id="keyStatus"></p></div><input type="checkbox" class="switch-pill" id="useButton" role="switch" aria-label="实体按钮 S3"></article></div>
 <article id="diag" class="surface-card stack">
 <div class="row"><h2 id="diagTitle"></h2><small id="diagAt"></small></div>
@@ -312,7 +337,10 @@ function bindLabels(labels){
 }
 // END shared locale
 bindLabels({
- '首张与末张':'First and last cards','送牌时间渐减':'Feed time reduction',
+ '首张与末张':'First and last cards','送牌时间':'Feed time','基础送牌时间':'Base feed time',
+ '起始张号':'Start card','送牌 ms':'Feed ms','完全退牌':'Full reverse','渐变':'Ramp','＋ 添加分段':'＋ Add segment',
+ '双击曲线加点。拖动圆点，左右改张号，上下改时间。':'Double-tap to add. Drag horizontally for card or vertically for time.',
+ '渐变到下一段，未勾选则保持不变。首尾补偿另算。':'Ramp to the next time or hold if unchecked. Boosts apply separately.',
  '页面':'Pages','发牌':'Deal','座位':'Seats','调校':'Tuning','设备':'Device',
  '等待连接':'Connecting','状态　/':'Status /','待机':'Idle','解锁':'Unlock','急停':'E-stop','停止':'Stop',
  '本局设置':'Deal settings','人数':'Players','每人张数':'Cards each','减少张数':'Fewer cards','增加张数':'More cards',
@@ -340,31 +368,33 @@ const fields=[
  ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
  ['EDGE_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
  ['EDGE_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
- ['FADE_START','已发比例 %',0,99,1,'Cards dealt'],
- ['FADE_PCT','最大渐减 %',0,40,1,'Max reduction'],
- ['FADE_MIN_MS','最低送牌时间 ms',20,Number.MAX_SAFE_INTEGER,1,'Min feed time'],
  ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
  ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
+ ['HOLD_MS','回程前停留 ms',0,1000,1,'Hold before return'],
  ['SEQ_OFFSET','1 号位回程偏移 °',-10,0,.5,'Seat 1 return offset'],
  ['RETURN_DELAY_MS','回程送牌延后 ms',0,500,1,'Return feed delay'],
  ['ACCEL_MS','加速时间 ms',0,3000,1,'Acceleration'],['DECEL_MS','减速时间 ms',0,3000,1,'Deceleration'],['SETTLE_MS','到位等待 ms',0,3000,1,'Settle time']]
 fields.forEach(([key,title,min,max,step=1],i)=>{
- let limit=key==='FEED_MS'?600:max,unit=title.split(' ').pop()
+ if(key==='FEED_MS')return
+ let limit=max,unit=title.split(' ').pop()
  const edge=key.startsWith('EDGE_')
- $(edge?'boost':key.startsWith('FADE_')?'fadeFields':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
+ $(edge?'boost':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
  r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;changed()}
  n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
 })
 function labelFields(){
  for(const [key,title,,,,en] of fields){
+  if(key==='FEED_MS')continue
   const unit=title.split(' ').pop(),name=t(title.slice(0,-unit.length),en+' ')
   $(key).previousElementSibling.firstChild.data=name
   $('r'+key).setAttribute('aria-label',name+unit)
  }
 }
+$('rHOLD_MS').insertAdjacentHTML('afterend','<p class="muted" id="holdInfo"></p>')
 $('rRETURN_DELAY_MS').insertAdjacentHTML('afterend','<p class="muted" id="offsetInfo"></p>')
 function offsetInfo(){
+ $('holdInfo').textContent=t('顺序发牌末位停留，含最后归位。0 关闭。','Sequential only, including final parking. Set 0 to disable.')
  const offset=$('SEQ_OFFSET'),park=$('PARK'),target=park.valueAsNumber+offset.valueAsNumber
  const active=pattern()===0&&+$('RETURN_DPS').value>+$('TURN_DPS').value&&+$('n').value>1
  $('offsetInfo').textContent=!offset.validity.valid?t('范围 −10° 至 0° · 步进 0.5°','Range −10° to 0° · 0.5° steps'):
@@ -376,41 +406,178 @@ function offsetInfo(){
 labelFields()
 function syncRange(k){
  let r=$('r'+k),n=$(k)
- if(k==='FEED_MS')r.max=Math.max(600,+n.value)
+ if(k==='FEED_MS')return
  r.value=k.startsWith('EDGE_')?Math.max(0,+n.value-9):n.value
 }
-// Keep the saved percentage remaining compatible with older firmware.
-function remaining(){return 100-$('FADE_START').valueAsNumber}
-function fadePlan(total,base,cut,min){
- const span=Math.max(1,Math.ceil(total*remaining()/100)-1)
- const scale=100*span
- let first=0,end=base
- if(total>1 && cut && min<base){
-  // Match Dealer.base_feed including rounding to whole milliseconds.
-  for(let step=1;step<=span;step++){
-   end=Math.max(min,Math.floor((base*(scale-step*cut)+scale/2)/scale))
-   if(!first&&end<base)first=total-span+step
-   if(end===min)break
+const graph=$('graph'),points=$('points')
+let card=1,rows=[],count=1,grip,press,tap
+function readRows(){
+ return [...points.children].map(el=>{
+  const [a,m,b,g]=el.querySelectorAll('input')
+  return [a.valueAsNumber,m.valueAsNumber,+b.checked+2*g.checked]
+ })
+}
+function makeRows(list){
+ grip=press=tap=null
+ points.replaceChildren()
+ list.forEach(([a,m,f],i)=>{
+  const el=document.createElement('div')
+  el.className='pt'
+  el.innerHTML='<input class="field mono" type="number" inputmode="numeric" min="1" max="486" required><input class="field mono" type="number" inputmode="numeric" min="20" required><label><input type="checkbox"></label><label><input type="checkbox"></label><button>−</button>'
+  const [n,ms,b,g]=el.querySelectorAll('input'),del=el.lastChild
+  n.value=a;ms.value=m
+  if(!i){n.readOnly=true;ms.id='FEED_MS'}
+  b.checked=!!(f&1);g.checked=i+1<list.length&&!!(f&2)
+  b.disabled=del.disabled=!i;g.disabled=i+1===list.length
+  b.onchange=g.onchange=()=>{card=+n.value;changed()}
+  n.oninput=ms.oninput=()=>card=+n.value
+  del.onclick=()=>{
+   const data=readRows()
+   data.splice(i,1);card=data[i-1][0]
+   makeRows(data);changed()
   }
+  points.append(el)
+ })
+ pointLabels()
+}
+function pointLabels(){
+ all('#points .pt').forEach((el,i)=>el.querySelectorAll('input,button').forEach((u,j)=>{
+  u.setAttribute('aria-label',t('第 '+(i+1)+' 段 ','Segment '+(i+1)+' ')+(j===4?t('删除','Delete'):$('heads').children[j].textContent))
+ }))
+}
+makeRows([[1,'',0]])
+$('addPoint').onclick=()=>{
+ const data=readRows(),[a,m]=data[data.length-1]
+ card=a+1
+ data.push([card,m,0])
+ makeRows(data);changed()
+ const input=points.lastChild.firstChild
+ input.focus();input.select()
+}
+function insertPoint(k){
+ if(points.firstChild.firstChild.disabled||$('curveError').textContent||k<2||k>count||rows.some(r=>r[0]===k))return
+ if(rows.length>=32)return say(t('最多 32 段','32 segments maximum'))
+ let i=1
+ while(i<rows.length&&rows[i][0]<k)i++
+ rows.splice(i,0,[k,timing(k),rows[i-1][2]&2])
+ card=k;makeRows(rows);changed()
+}
+function timing(k){
+ let [a,m,f]=rows[0]
+ for(let i=1;i<rows.length;i++){
+  const [b,n,g]=rows[i]
+  if(k<b)return f&2?Math.round((m*(b-k)+n*(k-a))/(b-a)):m
+  a=b;m=n;f=g
  }
- return {first,end}
+ return m
+}
+function drawCurve(){
+ if(!count||$('curveError').textContent||!rows.length)return
+ const vals=rows.filter(r=>r[0]<=count).map(r=>r[1])
+ vals.push(timing(count))
+ const lo=Math.min(...vals),hi=Math.max(...vals),pad=Math.max(40,Math.round((hi-lo)/7))
+ const top=grip?grip.top:hi+pad,bot=grip?grip.bot:Math.max(20,lo-pad),left=Math.max(32,String(top).length*7+7)
+ const x=k=>count===1?left:left+(k-1)*(285-left)/(count-1)
+ const y=m=>14+(top-m)*81/(top-bot)
+ graph.setAttribute('viewBox','0 0 300 126')
+ let svg='<defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop stop-opacity=".09"/><stop offset="1" stop-opacity="0"/></linearGradient></defs>'
+ const text=(u,v,s,a='middle')=>'<text x="'+u+'" y="'+v+'" text-anchor="'+a+'" fill="#70706a" font-size="11">'+s+'</text>'
+ for(const v of [top,Math.round((top+bot)/2),bot])svg+=text(left-6,y(v)+4,v,'end')+'<path stroke="#ddd" stroke-dasharray="3 3" d="M'+left+' '+y(v)+'H285"/>'
+ let path='M'+left+' '+y(vals[0]),nodes='',last=0
+ for(let i=0;i<rows.length;i++){
+  const [at,m]=rows[i]
+  if(at>count)break
+  let u=x(at),v=y(m)
+  if(i)path+=rows[i-1][2]&2?'L'+u+' '+v:'H'+u+'V'+v
+  if(i)nodes+='<path d="M'+u+' '+v+'V103" stroke="#999" stroke-dasharray="3 3"/>'
+  nodes+='<circle cx="'+u+'" cy="'+v+'" r="4.5" fill="white" stroke="#141413" stroke-width="2"/>'
+  if(!i||(u-last>28&&u<257)){nodes+=text(u,119,at);last=u}
+ }
+ if(count>1)nodes+=text(285,119,count)
+ if(rows.length===1&&count>3)nodes+=text(x(Math.round(count/2)),119,Math.round(count/2))
+ path+='L285 '+y(timing(count))
+ const ms=timing(card),cx=x(card),cy=y(ms)
+ graph.innerHTML=svg+'<path d="'+path+' V104H'+left+'Z" fill="url(#wash)"/><path d="'+path+'" stroke="#141413" stroke-width="2" fill="none"/>'+nodes+
+ '<path d="M'+cx+' '+cy+'V104" stroke="#aaa"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#141413" stroke="white"/>'
+ $('cursor').textContent=t('第 '+card+' 张','Card '+card)+(rows.some(r=>r[0]===card&&(r[2]&1))&&+$('BACK_MS').value?t(' · 完全退牌',' · Full reverse'):'')
+ $('readMs').textContent=ms+' ms'
+ graph.setAttribute('aria-valuenow',card)
+ graph.setAttribute('aria-valuemax',count)
+ graph.setAttribute('aria-valuetext',$('cursor').textContent+' '+ms+' ms')
+ function at(e){
+  const m=graph.getScreenCTM()
+  return Math.max(1,Math.min(count,1+Math.round(((e.clientX-m.e)/m.a-left)*(count-1)/(285-left))))
+ }
+ function pick(e){card=at(e);drawCurve()}
+ graph.onpointerdown=e=>{
+  if(!e.isPrimary||e.button||grip||$('curveError').textContent)return
+  graph.setPointerCapture(e.pointerId)
+  const {a,d,e:tx,f:ty}=graph.getScreenCTM()
+  let best=e.pointerType==='mouse'?10:21,i=-1
+  rows.forEach(([k,m],j)=>{
+   if(k>count)return
+   const dist=Math.hypot(e.clientX-tx-x(k)*a,e.clientY-ty-y(m)*d)
+   if(dist<best){i=j;best=dist}
+  })
+  if(points.firstChild.firstChild.disabled)return pick(e)
+  press={x:e.clientX,y:e.clientY,k:best<6?rows[i][0]:at(e),t:e.timeStamp,id:e.pointerId}
+  if(i<0)return pick(e)
+  const el=points.children[i]
+  grip={id:e.pointerId,i,el,top,bot,at:rows[i][0],ms:rows[i][1],x:e.clientX,y:e.clientY,
+   dx:(count-1)/(285-left)/a,dy:(top-bot)/81/d}
+  card=grip.at;el.classList.add('grab');drawCurve()
+ }
+ graph.onpointermove=e=>{
+  if(!e.isPrimary||!graph.hasPointerCapture(e.pointerId))return
+  if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>6)press=tap=null
+  const g=grip
+  if(!g)return pick(e)
+  if(g.id!==e.pointerId||g.el.firstChild.disabled)return
+  const i=g.i,dx=e.clientX-g.x,dy=g.y-e.clientY
+  const floor=i?rows[i-1][0]+1:1,ceil=i&&rows[i+1]?Math.min(count,rows[i+1][0]-1):count
+  const n=i?Math.max(floor,Math.min(ceil,g.at+Math.round((Math.abs(dx)<3?0:dx)*g.dx))):1
+  const ms=Math.max(bot,Math.min(top,g.ms+Math.round((Math.abs(dy)<3?0:dy)*g.dy)))
+  if(rows[i][0]===n&&rows[i][1]===ms)return
+  card=n;g.el.firstChild.value=n
+  g.el.children[1].value=ms
+  changed()
+ }
+}
+graph.onpointerup=graph.onpointercancel=graph.onlostpointercapture=e=>{
+ if(grip&&grip.id===e.pointerId){
+  grip.el.classList.remove('grab');grip=null;drawCurve()
+ }
+ if(!press||press.id!==e.pointerId)return
+ const p=press
+ press=null
+ if(e.type!=='pointerup'||e.timeStamp-p.t>350){tap=null;return}
+ if(tap&&p.t-tap.t<380&&Math.hypot(p.x-tap.x,p.y-tap.y)<16){
+  const k=tap.k
+  tap=null;insertPoint(k)
+ }else tap=p
+}
+graph.onkeydown=e=>{
+ if(e.key==='Enter'&&!e.repeat)insertPoint(card)
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault()
+  card=Math.max(1,Math.min(count,card+(e.key==='ArrowLeft'?-1:1)));drawCurve()
+ }
 }
 function leadInfo(){
  const boost=$('edgeInfo'),keys=['EDGE_FEED','EDGE_BACK']
- const base=+$('FEED_MS').value,cut=+$('FADE_PCT').value
- const floor=$('FADE_MIN_MS'),range=$('rFADE_MIN_MS')
- if($('FEED_MS').validity.valid&&base>=20){
-  floor.max=range.max=base
-  if(floor.validity.valid)syncRange('FADE_MIN_MS')
- }
- const total=+$('n').value*+$('cards').value+ +$('extra').value
- const error=!total||!['cards','extra','FEED_MS'].every(k=>$(k).validity.valid)?'—':
-  !floor.validity.valid?errors.fade_min:
-  !$('FADE_START').validity.valid||!$('FADE_PCT').validity.valid?errors.fade:''
- const {first,end}=error?{}:fadePlan(total,base,cut,+floor.value)
- $('fadeAt').textContent=error?'':!cut?t('已关闭','Off'):!first?t('本局不渐减','No reduction'):
-  t('第 '+first+' 张开始 · 共 '+total+' 张','From card '+first+' of '+total)
- $('fadeInfo').textContent=error||t('基础送牌时间 ','Base feed ')+base+(first?' → '+end:'')+' ms · '+t('最大渐减 0% 关闭','0% reduction disables fade')
+ rows=readRows()
+ count=+$('n').value*+$('cards').value+ +$('extra').value
+ const error=!count||!['cards','extra'].every(k=>$(k).validity.valid)?t('检查本局张数','Check deal size'):
+  rows.some(([a,m],i)=>!Number.isInteger(a)||a<1||a>486||(i&&a<=rows[i-1][0])||!Number.isSafeInteger(m)||m<20)?errors.curve:''
+ $('curveError').textContent=error
+ $('segments').textContent=rows.length===1?t('统一时间','Uniform'):t(rows.length+' 段',rows.length+' segments')
+ const last=rows[rows.length-1][0],back=+$('BACK_MS').value
+ $('curveTotal').textContent=t('共 '+count+' 张',count+' cards')+(last>count?t(' · 超出本局的起点保留',' · Later points retained'):'')
+ $('reverseNote').textContent=back?t('完全退牌在该段前执行一次，共 ','Full reverse before segment: ')+2*back+' ms':t('退牌已关闭','Reverse off')
+ if(!Number.isInteger(card)||card<1||card>count)card=1
+ if(error){graph.replaceChildren();$('cursor').textContent=$('readMs').textContent='—'}
+ else drawCurve()
+ const end=error?0:timing(count)
  for(const k of keys)$('r'+k).setAttribute('aria-valuetext',$(k).value+'%')
  if(keys.some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))boost.textContent=errors.edge
  else if(error||!$('BACK_MS').validity.valid)boost.textContent='—'
@@ -419,7 +586,7 @@ function leadInfo(){
   boost.textContent=t('首张 ','First ')+adjusted('FEED_MS','EDGE_FEED')+' ms · '+t('末张 ','Last ')+Math.round(end*(100+ +$('EDGE_FEED').value)/100)+' ms · '+t('退牌 ','Reverse ')+adjusted('BACK_MS','EDGE_BACK')+' ms'
  }
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
- const lead=Math.floor(pct.valueAsNumber*ms.valueAsNumber/100)
+ const lead=Math.floor(pct.valueAsNumber*(error?ms.valueAsNumber:Math.max(end,...rows.filter(r=>r[0]<=count).map(r=>r[1])))/100)
  $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>ms.valueAsNumber?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
 }
 for(let i=1;i<=8;i++)$('n').add(new Option(playerCount(i),i))
@@ -524,7 +691,7 @@ function showSeats(a){
  labelSeats()
  if(previousSeat && +previousSeat<a.length)$('seatPick').value=previousSeat
 }
-function changed(){dirty=true;leadInfo();render()}
+function changed(){press=tap=null;dirty=true;leadInfo();render()}
 $('patterns').onchange=changed
 all('#deal .adjust,#powerPanel [data-d]').forEach(b=>b.onclick=()=>{
  const field=b.parentElement.querySelector('input')
@@ -575,13 +742,19 @@ function render(){
  const phase=phases()
  const idle=s.state==='idle', ready=online&&!busy&&!s.updating, edit=ready&&idle&&(!s.trial||s.mine), live=edit&&s.live&&!s.trial
  $('connection').textContent=online?t('在线 · ','Online · ')+(s.live?t('已解锁','Unlocked'):s.locked?t('已锁定','Locked'):t('模拟','Simulation')):t('设备离线','Offline')
- $('state').textContent=(!online?t('等待连接','Connecting'):s.updating?t('正在重启','Restarting'):s.trial?t('试转 ','Testing ')+s.trial[1]+'°':s.stopping?t('本张后停止','Stopping after card'):s.pending?t('本张后暂停','Pausing after card'):s.turning?(s.phase==='feed'?t('转向并送牌','Turning + feeding'):s.phase==='coast'?t('制动并转向','Braking + turning'):t('退牌并转向','Reversing + turning')):phase[s.phase]||t('待机','Idle'))+(dirty?t(' · 未保存',' · Unsaved'):'')
+ $('state').textContent=(!online?t('等待连接','Connecting'):s.updating?t('正在重启','Restarting'):s.trial?t('试转 ','Testing ')+s.trial[1]+'°':s.stopping?t('本张后停止','Stopping after card'):s.pending?t('本张后暂停','Pausing after card') :s.holding?t('回程前停留','Holding before return'):s.turning?(s.phase==='feed'?t('转向并送牌','Turning + feeding'):s.phase==='coast'?t('制动并转向','Braking + turning'):t('退牌并转向','Reversing + turning')):phase[s.phase]||t('待机','Idle'))+(dirty?t(' · 未保存',' · Unsaved'):'')
  $('abort').hidden=!s.pending
  $('arm').hidden=!!s.pending
  $('arm').textContent=s.live?t('锁定','Lock'):t('解锁','Unlock')
  $('arm').disabled=!edit||!!s.trial||(!s.live&&!s.locked)||dirty
  $('stop').disabled=!!s.stopping||!!s.updating||(!s.live&&idle&&!s.trial&&online)
  all('input[type=number]:not(#ecoMin,#sleepMin),#even,#flip,#n,#patterns,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
+ all('#points .pt').forEach((el,i)=>{
+  const [b,g]=el.querySelectorAll('input[type=checkbox]')
+  b.disabled=el.lastChild.disabled=!edit||i===0
+  g.disabled=!edit||!el.nextElementSibling
+ })
+ $('addPoint').disabled=!edit||!rows.length||rows.length>=32||!!$('curveError').textContent||rows[rows.length-1][0]>=count
  $('start').disabled=!ready||!s.live||!!s.trial||s.probe!=null||s.pending||s.phase==='park'||(idle&&dirty)
  let running=s.state==='running'
  let key=running?'pause':idle?'start':'resume'
@@ -626,6 +799,12 @@ function render(){
   }))
  }
  $('useButton').checked=!!s.button_enabled
+ const wide=s.servo===270
+ $('gearInfo').textContent=wide?t('270° · 角度与转速沿用 180° 刻度，自动换算。','270° · Angles and speeds use the 180° scale.'):''
+ $('gear270').checked=wide
+ $('gear270').disabled=!edit||!s.locked||dirty||!s.servo
+ $('driveTitle').textContent='S1 · '+(wide?'270° · 36/24':'180° · 40/20')
+ $('driveNote').textContent=t('锁定后可切换。开启为 270° 定位舵机。','Lock to change. On selects a 270° positional servo.')
  $('useButton').disabled=!edit||!s.locked
  $('keyStatus').textContent=!online?t('离线','Offline'):!s.button_enabled?t('已关闭','Off'):s.button==null?t('检测中','Checking'):(s.button?t('按下','Pressed'):t('松开','Released'))+t(' · 累计 ',' · Presses ')+s.presses+t(' 次','')+(s.locked?t(' · 长按 2 秒解锁',' · Hold 2s to unlock'):'')
  if(s.standby&&online)$('connection').textContent=t('节能待机','Standby')+(s.live?t(' · 已解锁',' · Unlocked'):t(' · 已锁定',' · Locked'))
@@ -638,6 +817,8 @@ function render(){
 }
 let networkState
 function refreshLanguage(){
+ press=tap=null
+ pointLabels()
  $('msg').textContent=''
  for(const opt of $('n').options)opt.text=playerCount(opt.value)
  labelSeats()
@@ -657,7 +838,10 @@ function receive(r){
   presets=r.presets
   document.querySelector('#patterns input[value="'+(r.cfg.DEAL_MODE||0)+'"]').checked=true
   if(fields.some(([key])=>!(key in r.cfg)))throw Error('reload')
-  fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):key==='FADE_START'?100-r.cfg[key]:r.cfg[key])
+  if(!Array.isArray(r.cfg.CURVE))throw Error('reload')
+  card=1
+  makeRows(r.cfg.CURVE.length?r.cfg.CURVE:[[1,r.cfg.FEED_MS,0]])
+  fields.forEach(([key])=>$(key).value=key==='SPEED'?Math.abs(r.cfg[key]):r.cfg[key])
   fields.forEach(([key])=>syncRange(key))
   $('n').value=r.cfg.SEATS.length;$('cards').value=r.cfg.CARDS_EACH;$('extra').value=r.cfg.EXTRA_FIRST;showSeats(relative(r.cfg.SEATS))
   leadInfo()
@@ -675,17 +859,17 @@ function showNetwork(r){
   const net=r.network
   let boot=$('bootStatus')
   if(!boot){boot=document.createElement('p');boot.id='bootStatus';$('link').after(boot)}
-  boot.textContent=net.home==='sent'?t('开机 · 已发归位指令 S1 ','Startup · Sent S1 park command at ')+net.boot_park+'°':net.home==='restart'?t('软件重启 · 跳过归位','Software restart · Parking skipped'):''
+  boot.textContent=net.home==='s3'?t('S3 唤醒并解锁','S3 wake and unlock'):t('开机不归位 · 解锁后归位','Parks on unlock, not on power-up')
   $('link').textContent=(net.mode==='ap'?t('设备热点','Device hotspot'):t('已连接','Connected'))+' · '+net.ssid+' · '+r.ip+(net.failed?t(' · 连接失败，已回退',' · Connection failed, using fallback'):'')
   showKnown(net)
   $('version').textContent=t('当前版本 ','Version ')+Math.floor(r.build/10000)+'.'+Math.floor(r.build/100)%100+'.'+r.build%100
   $('build').textContent=$('version').textContent.split(" ").pop()
 }
 const errors={
- get fade(){return t('已发比例 0 至 99%，最大渐减 0 至 40%','Dealt 0–99%, reduction 0–40%')},
- get fade_min(){return t('最低送牌时间须在 20 ms 和基础送牌时间之间','Minimum must be between 20 ms and the base feed time')},
+ get curve(){return t('张号按 1 至 486 递增，送牌时间至少 20 ms，均填整数','Use increasing cards 1–486 and whole times of at least 20 ms')},
  get power(){return t('休眠时间须晚于节能待机','Sleep must start after standby.')},
  get cycle(){return t('请确认重新上电唤醒','Confirm power-cycle wake.')},
+ get hold(){return t('回程前停留须为 0 至 1000 毫秒的整数','Enter a whole number from 0 to 1000 ms.')},
  get return_delay(){return t('回程送牌延后须为 0 至 500 毫秒的整数','Enter a whole number from 0 to 500 ms for the return feed delay.')},
  get offset(){return t('回程目标须在 0° 以上（含 0°），且不能越过或重合其他座位','Return target must be at least 0° and cannot cross or overlap another seat.')},
  get brake(){return t('退牌前延迟须为 60 至 500 毫秒的整数','Enter a whole number from 60 to 500 ms for the delay before reverse')},
@@ -805,7 +989,7 @@ function openWifi(){
 ssidInput.onclick=openWifi
 drop.onclick=()=>choices.hidden?openWifi():closeWifi()
 ssidInput.oninput=()=>{closeWifi();$('pwd').value=''}
-document.addEventListener('pointerdown',e=>{if(!$('picker').contains(e.target))closeWifi()})
+document.addEventListener('pointerdown',e=>{if(!e.composedPath().includes(graph))tap=null;if(!$('picker').contains(e.target))closeWifi()})
 document.addEventListener('focusin',e=>{if(!$('picker').contains(e.target))closeWifi()})
 $('picker').onkeydown=e=>{
  if(e.isComposing)return
@@ -878,6 +1062,12 @@ $('savePower').onclick=()=>{
  if(cycle&&!confirm(t('未启用 S3，深睡后只能重新上电唤醒。确认保存？','S3 is off. Deep sleep requires a power cycle to wake. Save?')))return
  act('power',{standby:+$('ecoMin').value,sleep,cycle})
 }
+$('gear270').onchange=()=>{
+ const deg=$('gear270').checked?270:180
+ const drive=deg===270?'270° · 36/24':'180° · 40/20'
+ if(confirm(t('确认实物匹配并切换至 ','Confirm matching hardware and switch to ')+drive+'?'))act('servo',{deg})
+ else render()
+}
 $('useButton').onchange=()=>act('button',{enabled:$('useButton').checked})
 async function act(op,data){
  if(halt||(busy&&op!=='stop'&&op!=='abort'))return
@@ -921,7 +1111,7 @@ async function act(op,data){
   }
   if(op==='power'||op==='button')powerEdit=false
   receive(r)
-  if(op==='save'||op==='power')say(t('设置已保存','Settings saved'))
+  if(op==='save'||op==='power'||op==='servo')say(t('设置已保存','Settings saved'))
   if(op==='button')say(s.button_enabled?t('实体按钮已启用','Button enabled'):t('实体按钮已关闭','Button disabled'))
   if(op==='abort')say(t('已急停','Emergency stop'))
   if(op==='stop'&&!r.stopping)say(t('已停止','Stopped'))
@@ -941,14 +1131,17 @@ function config(kind){
  const cfg={}
  const selected=kind==='probe'?fields.slice(0,5):kind==='test'?fields.slice(fields.findIndex(([k])=>k==='PARK')):fields
  for(const [key,label] of selected){
-  if((key==='SEQ_OFFSET'||key==='RETURN_DELAY_MS')&&kind!=='save')continue
+  if((key==='HOLD_MS'||key==='SEQ_OFFSET'||key==='RETURN_DELAY_MS')&&kind!=='save')continue
   const input=$(key)
   if(key.startsWith('EDGE_')&&+input.value>0&&+input.value<10)return say(errors.edge)
-  if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+$('r'+key).getAttribute('aria-label')+'.'))
-  cfg[key]=key==='FADE_START'?remaining():input.valueAsNumber
+  if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+(key==='FEED_MS'?'feed time':$('r'+key).getAttribute('aria-label'))+'.'))
+  cfg[key]=input.valueAsNumber
  }
  if(kind!=='test')cfg.SPEED=-cfg.SPEED
  if(kind==='save'){
+  leadInfo()
+  if($('curveError').textContent)return say($('curveError').textContent)
+  cfg.CURVE=rows.length>1?rows:[]
   const a=angles()
   if(!$('cards').checkValidity())return say(t('每人张数须为 1 至 54','Enter 1 to 54 cards per player.'))
   if(all('#places input').some(x=>!x.checkValidity())||a[0]!==0||a.slice(1).includes(0)||new Set(a).size!==a.length||a.some((v,i)=>i>=2&&(v-a[i-1])*(a[2]-a[1])<=0))return say(t('2 号起请输入 1 至 359° 的整数，依次增大或减小','From seat 2 onward, use whole degrees from 1 to 359 in ascending or descending order.'))
@@ -971,7 +1164,7 @@ function config(kind){
 all('.save').forEach(b=>b.onclick=()=>{let cfg=config('save');if(cfg)act('save',{cfg})})
 $('arm').onclick=()=>{
  if(s.live){if(confirm(t('锁定将重启设备，继续吗？','Locking restarts the device. Continue?')))act('relock')}
- else if(confirm(t('解锁后 S1 将转至停车角 ','Unlocking moves S1 to ')+$('PARK').value+t('°，请确认转台没有阻挡。','°. Is the turntable clear?')))act('arm')
+ else if(confirm('S1 '+s.servo+'° · '+t('解锁后 S1 将转至停车角 ','Unlocking moves S1 to ')+$('PARK').value+t('°，请确认转台没有阻挡。','°. Is the turntable clear?')))act('arm')
 }
 $('stop').onclick=()=>act('stop')
 $('abort').onclick=()=>act('abort')

@@ -7,7 +7,7 @@ DEFAULTS = dict(SEATS=(15,45,75,105,135,165), CARDS_EACH=1,
                 PARK=15, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
                 DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0,
                 EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=DEFAULT_BRAKE_MS, SEQ_OFFSET=0,
-                RETURN_DELAY_MS=0, FADE_START=50, FADE_PCT=10, FADE_MIN_MS=20)
+                RETURN_DELAY_MS=0, CURVE=(), HOLD_MS=150)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
 MAX_BYTES = 1536
@@ -40,7 +40,24 @@ class Profile:
             raise ValueError('missing or unknown field')
         for k in FIELDS:
             v = data[k]
-            if k == 'SEATS':
+            if k == 'CURVE':
+                # Each entry is (first card, milliseconds, reverse | ramp << 1).
+                if type(v) not in (tuple,list) or len(v)>32:
+                    raise ValueError('curve')
+                last=0
+                for row in v:
+                    if type(row) not in (list,tuple) or len(row)!=3:
+                        raise ValueError('curve')
+                    n,ms,flags=row
+                    if (type(n) is not int or type(ms) is not int or type(flags) is not int or
+                        not last<n<=486 or ms<20 or not 0<=flags<=3 or
+                        (not last and (n!=1 or flags&1 or ms!=data['FEED_MS']))):
+                        raise ValueError('curve')
+                    last=n
+                if v and v[-1][2]&2:
+                    raise ValueError('curve')
+                v=tuple(tuple(row) for row in v) if len(v)>1 else ()
+            elif k == 'SEATS':
                 if type(v) not in (list, tuple):
                     raise ValueError(k)
                 v = tuple(v)
@@ -65,6 +82,28 @@ class Storage:
             nvs = NVS('sixgear')
         self.nvs = nvs
         self.last_angle = None
+
+    def servo(self):
+        try:
+            deg = self.nvs.get_i32('s1_deg')
+        except OSError as e:
+            if e.args and e.args[0] in (-4354,4354,2,-2):
+                return 180
+            raise
+        if deg not in (180,270):
+            raise ValueError('servo')
+        return deg
+
+    def save_servo(self, deg):
+        if type(deg) is not int or deg not in (180,270):
+            raise ValueError('servo')
+        if deg != self.servo():
+            self.nvs.set_i32('s1_tenths',-1)
+            self.nvs.set_i32('s1_deg',deg)
+            self.nvs.commit()
+            self.last_angle = None
+            if self.servo() != deg:
+                raise OSError('S1 readback failed')
 
     def previous_angle(self, fallback):
         try:
@@ -152,9 +191,8 @@ class Storage:
             data['BRAKE_MS'] = saved[5] if len(saved)>5 else DEFAULT_BRAKE_MS
             data['SEQ_OFFSET'] = saved[6] if len(saved)>6 else 0
             data['RETURN_DELAY_MS'] = saved[7] if len(saved)>7 else 0
-            data['FADE_START'] = saved[8] if len(saved)>8 else DEFAULTS['FADE_START']
-            data['FADE_PCT'] = saved[9] if len(saved)>9 else DEFAULTS['FADE_PCT']
-            data['FADE_MIN_MS'] = saved[10] if len(saved)>10 else DEFAULTS['FADE_MIN_MS']
+            data['HOLD_MS'] = saved[12] if len(saved)>12 else DEFAULTS['HOLD_MS']
+            data['CURVE'] = saved[11] if len(saved)>11 else ()
             if len(saved)>3:
                 del saved[3:]
             # Read global tuning from the old active preset before retiring it.
@@ -227,8 +265,7 @@ class Storage:
         del data['EXTRA_FIRST']
         presets[str(len(cfg.SEATS))].extend([data.pop('EDGE_FEED'),data.pop('EDGE_BACK'),
                                             data.pop('BRAKE_MS'),data.pop('SEQ_OFFSET'),
-                                            data.pop('RETURN_DELAY_MS'),data.pop('FADE_START'),
-                                            data.pop('FADE_PCT'),data.pop('FADE_MIN_MS')])
+                                            data.pop('RETURN_DELAY_MS'),50,0,20,data.pop('CURVE'),data.pop('HOLD_MS')])
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)

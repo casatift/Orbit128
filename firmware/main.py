@@ -10,7 +10,6 @@ import board
 import machine
 from profiles import Storage
 from control import Control, DryBoard
-from dealer import home_angles, HOME_FRAME_MS
 from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi
 
 # OTA keeps settings.py. Migrate the old default without changing custom SSIDs.
@@ -186,36 +185,17 @@ def connect():
                                 manual=manual,failed=failed or (not manual and bool(names)))
 
 
-def power_on_home(store, park):
-    reason = machine.reset_cause()
-    marked = False
+def s3_wake():
+    # Only a deliberate S3 wake can unlock on restart. Cold boot never drives S1.
     try:
         rtc = machine.RTC()
         marker = rtc.memory()
         if marker in (b'orbit-web', b'orbit-s3'):
             rtc.memory(b'')
-            marked = True
+        return (marker == b'orbit-s3' and not loader.trial and
+                machine.reset_cause() == getattr(machine,'HARD_RESET',2))
     except (OSError, AttributeError, ValueError, TypeError):
-        pass
-    if not settings.ENABLE_HARDWARE:
-        return 'off'
-    # On this ESP32-C3 a deliberate machine.reset() reports HARD_RESET (2).
-    if (marked or loader.trial) and reason == getattr(machine,'HARD_RESET',2):
-        if marked and marker == b'orbit-s3' and not loader.trial:
-            return 's3'
-        return 'restart'
-    angle = store.previous_angle(park)
-    time.sleep_ms(3000)
-    pwm = machine.PWM(machine.Pin(3), freq=50, duty_ns=board.pulse(angle))
-    try:
-        for angle in home_angles(angle, park):
-            time.sleep_ms(HOME_FRAME_MS)
-            pwm.duty_ns(board.pulse(angle))
-        time.sleep_ms(500)
-    finally:
-        pwm.deinit()
-    store.remember(park)
-    return 'sent'
+        return False
 
 
 def wait_for_key(pin):
@@ -255,15 +235,11 @@ async def run():
     store = Storage()
     hw = DryBoard()
     app = Control(store, hw, time.ticks_diff)
-    global home_status
-    home_status = power_on_home(store, app.saved.PARK)
     app.allow_arm = settings.ENABLE_HARDWARE
-    if home_status == 's3' and app.allow_arm and app.button_enabled and hw.button.value():
+    if s3_wake() and app.allow_arm and app.button_enabled and hw.button.value():
         app.arm(time.ticks_ms())
-    print('S1 boot', machine.reset_cause(), home_status, app.saved.PARK)
     ap, info = connect()
-    info['home'] = home_status
-    info['boot_park'] = app.saved.PARK
+    info['home'] = 's3' if app.live else 'off'
     address = ap.ifconfig()[0]
     try:
         web = Web(app, address, time.ticks_ms, info)

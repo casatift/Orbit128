@@ -28,6 +28,7 @@ class Control:
         self.live = live
         self.allow_arm = False
         self.saved = storage.load()
+        self.servo = storage.servo()
         self.button_enabled = storage.button_enabled()
         if self.button_enabled:
             from board import button_input
@@ -86,7 +87,7 @@ class Control:
         from board import Board
         self.active(now)
         start = self.storage.previous_angle(self.saved.PARK)
-        self.hw = self.dealer.io = Board(start, self.hw.button if self.button_enabled else None)
+        self.hw = self.dealer.io = Board(start, self.hw.button if self.button_enabled else None, self.servo)
         self.dealer.home(start, now)
         self.live = True
 
@@ -114,6 +115,7 @@ class Control:
                       live=self.live, locked=self.allow_arm and not self.live, single=self.single, rev=self.revision,
                       pending=d.pause_pending, serial=self.serial, trial=self.trial,
                       mine=self.tester==client, updating=self.updating, probe=d.probe)
+        result['servo'] = self.servo
         result['button_enabled'] = self.button_enabled
         result['power'] = self.power
         result['standby'] = self.quiet
@@ -130,9 +132,11 @@ class Control:
             result['batch_seat'] = self.single_seat
         if d.state != 'idle' and d.probe is None and d.phase != 'park':
             result['seat'] = self.single_seat if self.single else d.order[d.count % len(d.order)]
+            if d.hold and d.moving:
+                result['holding'] = True
             if d.phase == 'feed' and d.moving:
                 result['turning'] = True
-            if d.phase in ('coast','reverse') and d.moving:
+            if d.phase in ('coast','reverse') and d.moving and not d.hold:
                 result['turning'] = True
                 if not d.aiming:
                     if d.count + 1 < d.target:
@@ -186,7 +190,7 @@ class Control:
             # The two-seat sequential plan repeats until the original total is reached.
             config = values(c)
             config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
-                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0)
+                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0, HOLD_MS=0)
             c = Profile(config)
         self.active(now, motion=True)
         self.single = d.fixed_test = False
@@ -223,7 +227,7 @@ class Control:
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
             config['BRAKE_MS']=msg['params'].get('BRAKE_MS',config['BRAKE_MS'])
-            config['FADE_MIN_MS']=20  # A single probe can be shorter than the saved floor.
+            config['CURVE']=()
             cfg = Profile(config)
             self.active(now, motion=True)
             d.probe_once(cfg,now)
@@ -251,6 +255,13 @@ class Control:
             self.storage.save_power(msg['standby'],msg['sleep'])
             self.power = self.storage.power()
             self.active(now)
+        elif op == 'servo':
+            if self.live or not self.allow_arm or d.state != 'idle' or self.unlock_at is not None:
+                raise ValueError('locked_only')
+            self.storage.save_servo(msg.get('deg'))
+            self.servo = msg['deg']
+            self.active(now)
+            self.revision += 1
         elif op == 'button':
             if self.live or d.state != 'idle':
                 raise ValueError('locked_only')
@@ -279,8 +290,8 @@ class Control:
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
-                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS',
-                             'FADE_START','FADE_PCT','FADE_MIN_MS')
+                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS',
+                             'CURVE')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])

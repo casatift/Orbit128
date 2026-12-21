@@ -7,10 +7,18 @@ FILES = ('deal_button.py','dealer.py','profiles.py','control.py','board.py',
          'web.py','main.py','ota.py','index.html','build.txt')
 ROOT = Path(__file__).resolve().parent
 
+def payload(name):
+    data = (ROOT/name).read_bytes()
+    # Same size reduction as build.mjs. Keep the firmware below the existing OTA limit.
+    if name.endswith('.py'):
+        return b''.join(line for line in data.splitlines(True) if line.strip() and not line.lstrip().startswith(b'#'))
+    return data
+
+
 def package(build):
     if not 0 < build < 1000000:
         raise ValueError('Build must be 1..999999')
-    files = [(ROOT/name).read_bytes() for name in FILES[:-1]] + [('%06d'%build).encode()]
+    files = [payload(name) for name in FILES[:-1]] + [('%06d'%build).encode()]
     head = b'ORBIT128' + b''.join(len(data).to_bytes(4,'big') for data in files)
     body = head + b''.join(files)
     if not all(files) or not 1024 < len(body)+32 <= 150000:

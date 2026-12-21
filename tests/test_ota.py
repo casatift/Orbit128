@@ -30,7 +30,7 @@ async def test():
         return (root/f'docs/{brand}-v{version}.dealer').read_bytes()
     latest=pack_update.package(current)
     assert latest==package(build)
-    previous={int(code):package(code) for code in ('020150','020142','020136','020135','020132','020131','020130')}
+    previous={int(code):package(code) for code in ('020154','020150','020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():

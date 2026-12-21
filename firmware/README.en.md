@@ -1,14 +1,24 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.54
+# Orbit Lite Single-Outlet Card Dealer 2.1.59
 
-**Feed time reduction** starts based on the percentage of cards dealt (0–99%, default 50%). The total includes extras for seat 1. The preview shows the first card with a shorter base feed time after rounding to whole milliseconds. For example, 1% remaining now appears as 99% dealt.
+**S1 drive** · On Device, lock the idle machine and save any pending edits. Leave the switch off for a 180° positional servo with 40/20 gears (default). Turn it on only for a 270° positional servo with 36/24 gears. Confirming saves the choice, clears the last angle estimate and leaves S1 off. Changing hardware requires power off. Check the servo direction and travel with the drive gear removed before engaging the gears. Older builds support only the 180° drive.
 
-**Reverse before reduction** automatically doubles the base reverse time once. If card 45 is the first shorter feed, the reverse after card 44 lasts 180 ms instead of the usual 90 ms. If this occurs on the first card, the double reverse replaces the first-card reverse boost. This step is skipped when feed time never decreases or reverse time is zero.
+The 270° option assumes 500–2500 µs at 50 Hz and the same direction. It is simulated and awaits hardware verification. Align both drives at their mechanical midpoint. Seat directions remain relative to park. S1 tuning values use the original 180° scale. A command x maps to 135° + (x − 90°) × 4/3 on the 270° servo. For four players the nominal shaft angles are 35°, 95°, 155° and 215°. Never use continuous rotation servos.
 
-Set the maximum reduction to 0–40% (default 10%, zero disables it). The minimum feed time ranges from 20 ms to the base feed time and defaults to 20 ms. Once the base duration reaches this floor, it stays there. First and last card boosts apply afterwards. Reverse duration is independent. For a 108-card deal with a 320 ms base, 40% dealt, 30% maximum reduction and a 240 ms floor, the first shorter feed is card 45. A 40% boost on the last card brings its duration to 336 ms.
+**Hold before return** · Under Tuning → S1, enter 0–1000 ms and save. The default is 150 ms. Zero restores immediate departure. In multiplayer Sequential mode, S1 waits at the last seat after both the feed and the final angle command have finished, including before parking after the final round. M2 can reverse during the hold. Return feed delay still affects the next card independently. This hold does not apply to other modes, tests or unlocking.
+
+**Double-tap or double-click the chart** to insert a point. You can also focus the chart, choose a card with the arrow keys and press Enter. The new row keeps the current base time and ramp setting with full reverse off. Duplicate card numbers are ignored. Rounding each segment to whole milliseconds can shift some intermediate times by 1 ms.
+
+**Drag a point** horizontally to change its starting card or vertically to adjust its feed time. The table updates as you drag. The first point stays at card 1 and points cannot cross. Drag elsewhere on the chart to inspect times. Select Save to write changes to the board.
+
+**Feed time** starts with a single segment at card 1. Upgrading keeps your base feed time and removes the old percentage-based reduction and automatic reverse. Under Tuning → M2 roller, add up to 32 segments in ascending order. Times are whole milliseconds starting at 20 ms. The chart shows base time before boosts. Drag it to inspect individual cards.
+
+**Ramp** interpolates linearly to the next row. Leave it unchecked to hold the current time until the next row starts. All player counts share the same card numbers. A shorter deal ends partway through the curve and retains later points.
+
+**Full reverse** doubles the reverse duration once on the preceding card. For example, selecting it at card 34 means the reverse after card 33 takes 180 ms when the base is 90 ms. With reverse time set to zero, no reverse occurs. Save your changes.
 
 **Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page polls every 2.5 seconds when idle and every 700 ms while running. Packet loss can occur while Wi-Fi remains connected.
 
-Under **Tuning → M2 roller → First and last cards**, set independent feed and reverse time increases. Each accepts 0% (off) or 10–100% in whole percentages. Card 1 receives the full boost. Each subsequent card loses one seventh of the configured boost until card 8 returns to base timing. The last card always receives the full boost once, even in short games. Times round to the nearest millisecond. The double reverse before reduction takes precedence over the opening reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
+Under **Tuning → M2 roller → First and last cards**, set independent feed and reverse time increases. Each accepts 0% (off) or 10–100% in whole percentages. Card 1 receives the full boost. Each subsequent card loses one seventh of the configured boost until card 8 returns to base timing. The last card always receives the full boost once, even in short games. Times round to the nearest millisecond. Full reverse takes precedence over the opening reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
 
 [简体中文](README.md) · **English** · [Project overview](../README.en.md)
 
@@ -26,14 +36,14 @@ While locked, hold S3 for 2 seconds and release to unlock. Keep the turntable cl
 
 Enter 1 to 1440 whole minutes for each idle timer. Set either to 0 to turn it off. When both are enabled, sleep must start later than standby.
 
-The optional XA008 needs an adapter to **S3 signal (GPIO1)** and **GND**. Leave the supply pin disconnected. The firmware configures the signal pin as a pulled-up input. Verify the pin labels and switch continuity before connecting. This wiring needs hardware validation. With the board locked, enable the switch and check that the display alternates between **Pressed** and **Released**.
+The optional XA008 needs an adapter to **S3 signal (GPIO1)** and **GND**. Leave the supply pin disconnected. The ADC reads the pulled-up S3 signal. Below 0.4 V means pressed, above 0.9 V means released, and readings in between retain the previous state. Verify the pin labels and switch continuity before connecting. With the board locked, enable the switch and check that the display alternates between **Pressed** and **Released**.
 
 Once unlocked, press once to start, pause or resume. Double-press while idle to shuffle. Hold for 1.5 seconds to stop. Jobs started by the button can run without the browser open.
 
 ## First run
 
-1. Check servo orientation, center alignment and gear engagement. Keep hands clear. About 3 seconds after power-up, S1 moves from the last recorded position toward the park angle with a gradual start and stop at up to 30°/s, then networking starts. The default is 15°. M2 stays off and the board remains locked. The turntable moves at about twice the servo speed. Web and S3 unlock use the same fixed limit. The first command can still cause a jump if the last recorded angle no longer matches the shaft.
-2. Power-on parking works in hotspot and home Wi-Fi modes. Software restarts and OTA skip it. **Device** reports whether the command was sent. Verify the result visually. S1 has no position feedback. With no position record it receives the park angle directly. Moving the table by hand or cutting power during motion may cause a fast initial movement.
+1. Power-up and ordinary restarts leave the board locked without sending a park command to S1. Check gear alignment and keep the turntable clear. Unlocking via the browser or S3 commands S1 to park from the recorded position at up to 30°/s. The default park angle is 15°. The 40/20 drive doubles the servo angle. The 36/24 drive multiplies it by 1.5. Without position feedback, the first command can still cause a jump if the recorded position is missing or inaccurate.
+2. Check the S1 drive on the Device tab before unlocking. Keep the output gear off for the first test of a new servo.
 3. Under **Deal**, choose 1–8 players and 1–54 cards each. Defaults are six players and one card each. Adjust angles under **Seats**, then save. Seat positions, cards and extras are saved separately for each player count. Tuning values apply globally. Settings from the dual-outlet design are stored separately.
 4. With the tray empty, unlock the device. Under **Tuning**, use **Test park angle** and **Test feed**. Test feed drives M2 alone. **Park** returns to the saved angle. Trial values remain temporary until saved. To send one card to a seat, use **Deal → Single-seat test → Deal one**.
 5. Choose the deal mode and click **Save**. Start from the page or the button. **Pause** and **Stop** finish the current feed, braking, reverse and alignment sequence. Before feeding starts, both respond immediately. Resume continues with the next card. Stop ends the game. **E-stop** interrupts a pending stop or pause. Normal completion returns to park.
@@ -77,7 +87,7 @@ Choose **Seat**, then **Deal one** or **Deal batch**. The default batch is 10 ca
 
 The HS3 gearbox uses a Bambu Lab LA024 motor and the LA016 single-output gear set on M2. Firmware selects the HS3 direction and keeps the previous speed magnitude. Test feed uses the current on-screen values. Dealing uses saved settings. Unlock and briefly test the empty machine. The top of the roller should move toward the outlet.
 
-**Seats** displays turntable angles relative to park. Point the outlet at seat 1 after startup parking. Seat 1 follows the S1 park angle for every player count. Drag other seats in 1° table increments. In a default four-player layout, 0°, 90°, 180° and 270° on screen correspond to S1 commands of 15°, 60°, 105° and 150°. Eight evenly spaced seats use 22.5° S1 steps up to 172.5°. Upgrades keep the stored park angle and layouts for one to eight players. A nine- or ten-player game switches to the saved eight-player layout, or eight evenly spaced seats starting at 15° if none exists.
+**Seats** displays turntable angles relative to park. Point the outlet at seat 1 after unlocking and parking. Seat 1 follows the S1 park angle for every player count. Drag other seats in 1° table increments. In a default four-player layout, 0°, 90°, 180° and 270° on screen correspond to S1 commands of 15°, 60°, 105° and 150°. Eight evenly spaced seats use 22.5° S1 steps up to 172.5°. Upgrades keep the stored park angle and layouts for one to eight players. A nine- or ten-player game switches to the saved eight-player layout, or eight evenly spaced seats starting at 15° if none exists.
 
 | Control | Default | Range |
 |---|---:|---|

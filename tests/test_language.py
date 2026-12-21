@@ -8,7 +8,7 @@ build=int((root/'firmware/build.txt').read_text())
 version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
            EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
-           FADE_START=50, FADE_PCT=10, FADE_MIN_MS=20,
+           CURVE=[], HOLD_MS=150,
            PARK=15, TURN_DPS=90, RETURN_DPS=150, ACCEL_MS=200, DECEL_MS=200,
            SETTLE_MS=100, SEATS=[15,60,105,150], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
 
@@ -24,7 +24,7 @@ def check(browser, site, languages, expected, width):
     issues=[]
     page.on('pageerror',lambda e:issues.append(str(e)))
     page.add_init_script(f"Object.defineProperty(navigator,'languages',{{get:()=>{languages!r}}})")
-    status=dict(power=[0,0])
+    status=dict(power=[0,0],servo=180)
     def route(req):
         if req.request.method=='GET':
             req.fulfill(path=root/site/'index.html', content_type='text/html')
@@ -84,7 +84,7 @@ def check(browser, site, languages, expected, width):
             if tab=='tune':
                 page.fill('#SEQ_OFFSET','-10')
                 assert 'S1 opening 10° · Fast return 5°' in page.inner_text('#offsetInfo')
-                assert '390 → 351 ms' in page.inner_text('#fadeInfo')
+                assert page.input_value('#HOLD_MS')=='150'
                 assert page.input_value('#BRAKE_MS')=='60'
                 assert page.input_value('#RETURN_DELAY_MS')=='0'
         page.reload()
