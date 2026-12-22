@@ -1,4 +1,4 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.62
+# Orbit Lite Single-Outlet Card Dealer 2.1.63
 
 **S1 drive** · On Device, lock the idle machine and save any pending edits. Leave the switch off for a 180° positional servo with 40/20 gears (default). Turn it on only for a 270° positional servo with 36/24 gears. Confirming saves the choice, clears the last angle estimate and leaves S1 off. Changing hardware requires power off. Check the servo direction and travel with the drive gear removed before engaging the gears. Older builds support only the 180° drive.
 
@@ -20,7 +20,9 @@ The 270° option assumes 500–2500 µs at 50 Hz and the same direction. It is s
 
 **Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page polls every 2.5 seconds when idle and every 700 ms while running. Packet loss can occur while Wi-Fi remains connected.
 
-Under **Tuning → M2 roller → First and last cards**, set independent feed and reverse time increases. Each accepts 0% (off) or 10–100% in whole percentages. Card 1 receives the full boost. Each subsequent card loses one seventh of the configured boost until card 8 returns to base timing. The last card always receives the full boost once, even in short games. Times round to the nearest millisecond. Full reverse takes precedence over the opening reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
+Under **Tuning → M2 roller**, use **First card boost** and **Last card boost** to adjust feed and reverse separately. All four values are global. Each accepts 0% (off) or 10–100% in whole percentages. An upgrade copies the previous pair to both sections.
+
+Card 1 takes the full opening boost. The boost falls by one seventh per card to zero at card 8. The last card uses only its own percentages, even in a short deal. A one-card deal uses the higher percentage for each direction. The page previews both timings in milliseconds using the corresponding segment. Times round to the nearest millisecond. Full reverse takes precedence over the opening reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
 
 [简体中文](README.md) · **English** · [Project overview](../README.en.md)
 

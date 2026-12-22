@@ -60,6 +60,8 @@ def verify(reference=None):
     assert status['presets'] == {'4':[[15,60,105,150],27,0],'6':[[15,45,75,105,135,165],1,0]}
     if reference:
         snapshot = json.loads(Path(reference).read_text(encoding='utf8'))
+        for k in ('FEED','BACK'):
+            snapshot['cfg'].setdefault('EDGE_LAST_'+k,snapshot['cfg']['EDGE_'+k])
         for key in ('cfg','presets','servo','button_enabled','power'):
             assert status[key] == snapshot[key], key
         print('PASS device snapshot',len(status['cfg']),'fields plus presets and device options')

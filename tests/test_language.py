@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 build=int((root/'firmware/build.txt').read_text())
 version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
-           EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
+           EDGE_FEED=0, EDGE_BACK=0, EDGE_LAST_FEED=0, EDGE_LAST_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
            CURVE=[], HOLD_MS=150,
            PARK=15, TURN_DPS=90, RETURN_DPS=150, ACCEL_MS=200, DECEL_MS=200,
            SETTLE_MS=100, SEATS=[15,60,105,150], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
@@ -99,6 +99,17 @@ def check(browser, site, languages, expected, width):
                 page.click('#savePower')
                 page.wait_for_function('s.power[1]===127')
             if tab=='tune':
+                keys=['EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK']
+                for k,value in zip(keys,[40,20,10,50]):
+                    page.fill('#'+k,str(value))
+                assert 'Feed 546 ms · Reverse 84 ms' in page.inner_text('#edgeInfo')
+                assert 'Feed 429 ms · Reverse 105 ms' in page.inner_text('#lastInfo')
+                saved=page.evaluate("config('save')")
+                assert [saved[k] for k in keys]==[40,20,10,50]
+                assert len({page.get_attribute('#'+k,'aria-label') for k in keys})==4
+                page.fill('#EDGE_LAST_BACK','5')
+                assert '10 to 100' in page.inner_text('#lastInfo')
+                page.fill('#EDGE_LAST_BACK','50')
                 page.fill('#SEQ_OFFSET','-10')
                 assert 'S1 opening 10° · Fast return 5°' in page.inner_text('#offsetInfo')
                 assert page.input_value('#HOLD_MS')=='150'

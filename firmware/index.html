@@ -79,7 +79,7 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]{display:block;height:28px;background:linear-gradient(#e5e5e0,#e5e5e0) no-repeat center/100% 2px;margin-bottom:7px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
-#edges,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
+#edges,#lastEdge,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
 #curve h2{margin:0;font-size:16px;font-weight:600;color:inherit}
 #segments{background:#f7f7f5;border:1px solid #e8e8e4;border-radius:16px;padding:3px 8px;font-size:12px}
 #plot{background:#f7f7f5;border-radius:10px;padding:10px;margin:12px 0 16px}
@@ -98,7 +98,7 @@ input[type=number]{text-align:right;font-size:13px}
 #addPoint{width:100%;margin:6px 0 10px}
 #curve small{display:block;line-height:1.7}
 #curveError{font-size:12px;font-weight:600}
-#edgeInfo{display:block;margin:0 0 10px}
+#edgeInfo,#lastInfo{display:block;margin:0 0 10px}
 #device .field{width:100%;height:39px;font-size:13px}
 #device label,#link,#fileName,#device p{font-size:12px;color:#70706a}
 #device .field,.file,#keyStatus,#link{margin-top:7px}
@@ -254,7 +254,8 @@ progress{width:100%;height:5px;accent-color:#141413}
 <button id="addPoint" class="btn-primary">＋ 添加分段</button>
 <small id="reverseNote"></small><small>渐变到下一段，未勾选则保持不变。首尾补偿另算。</small>
 </div>
-<div id="edges"><h2>首张与末张</h2><div id="boost"></div><small id="edgeInfo"></small></div></div><button id="probe">试送一张</button></article>
+<div id="edges"><h2>首张增量</h2><div id="boost"></div><small id="edgeInfo"></small></div>
+<div id="lastEdge"><h2>末张增量</h2><div id="lastBoost"></div><small id="lastInfo"></small></div></div><button id="probe">试送一张</button></article>
 <article class="surface-card spread"><div><h2>S1 转台</h2><p id="gearInfo" class="muted"></p><p class="muted" id="slowNote" hidden></p><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
 <button class="save btn-primary">保存设置</button></section>
 <section id="device" hidden>
@@ -338,7 +339,7 @@ function bindLabels(labels){
 }
 // END shared locale
 bindLabels({
- '首张与末张':'First and last cards','送牌时间':'Feed time','基础送牌时间':'Base feed time',
+ '首张增量':'First card boost','末张增量':'Last card boost','送牌时间':'Feed time','基础送牌时间':'Base feed time',
  '起始张号':'Start card','送牌 ms':'Feed ms','完全退牌':'Full reverse','渐变':'Ramp','＋ 添加分段':'＋ Add segment',
  '双击曲线加点。拖动圆点，左右改张号，上下改时间。':'Double-tap to add. Drag horizontally for card or vertically for time.',
  '渐变到下一段，未勾选则保持不变。首尾补偿另算。':'Ramp to the next time or hold if unchecked. Boosts apply separately.',
@@ -369,6 +370,8 @@ const fields=[
  ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
  ['EDGE_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
  ['EDGE_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
+ ['EDGE_LAST_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
+ ['EDGE_LAST_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
  ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
  ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
  ['HOLD_MS','回程前停留 ms',0,1000,1,'Hold before return'],
@@ -379,7 +382,7 @@ fields.forEach(([key,title,min,max,step=1],i)=>{
  if(key==='FEED_MS')return
  let limit=max,unit=title.split(' ').pop()
  const edge=key.startsWith('EDGE_')
- $(edge?'boost':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
+ $(key.startsWith('EDGE_LAST_')?'lastBoost':edge?'boost':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
  r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;changed()}
  n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
@@ -389,7 +392,9 @@ function labelFields(){
   if(key==='FEED_MS')continue
   const unit=title.split(' ').pop(),name=t(title.slice(0,-unit.length),en+' ')
   $(key).previousElementSibling.firstChild.data=name
-  $('r'+key).setAttribute('aria-label',name+unit)
+  const prefix=key.startsWith('EDGE_LAST_')?t('末张','Last card '):key.startsWith('EDGE_')?t('首张','First card '):''
+  if(prefix)$(key).setAttribute('aria-label',prefix+name+unit)
+  $('r'+key).setAttribute('aria-label',prefix+name+unit)
  }
 }
 $('rHOLD_MS').insertAdjacentHTML('afterend','<p class="muted" id="holdInfo"></p>')
@@ -590,7 +595,7 @@ graph.onkeydown=e=>{
  }
 }
 function leadInfo(){
- const boost=$('edgeInfo'),keys=['EDGE_FEED','EDGE_BACK']
+ const keys=['EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK']
  rows=readRows()
  count=+$('n').value*+$('cards').value+ +$('extra').value
  const error=!count||!['cards','extra'].every(k=>$(k).validity.valid)?t('检查本局张数','Check deal size'):
@@ -605,11 +610,21 @@ function leadInfo(){
  else drawCurve()
  const end=error?0:timing(count)
  for(const k of keys)$('r'+k).setAttribute('aria-valuetext',$(k).value+'%')
- if(keys.some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))boost.textContent=errors.edge
- else if(error||!$('BACK_MS').validity.valid)boost.textContent='—'
- else{
-  const adjusted=(ms,k)=>Math.round(+$(ms).value*(100+ +$(k).value)/100)
-  boost.textContent=t('首张 ','First ')+adjusted('FEED_MS','EDGE_FEED')+' ms · '+t('末张 ','Last ')+Math.round(end*(100+ +$('EDGE_FEED').value)/100)+' ms · '+t('退牌 ','Reverse ')+adjusted('BACK_MS','EDGE_BACK')+' ms'
+ const single=count===1
+ for(const lastCard of [false,true]){
+  const out=$(lastCard?'lastInfo':'edgeInfo')
+  const pair=lastCard?keys.slice(2):keys.slice(0,2)
+  if((single?keys:pair).some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))out.textContent=errors.edge
+  else if(error||!$('BACK_MS').validity.valid)out.textContent='—'
+  else{
+   const pct=i=>single?Math.max(+$(keys[i]).value,+$(keys[i+2]).value):+$(pair[i]).value
+   const feed=Math.round((lastCard?end:timing(1))*(100+pct(0))/100)
+   const full=!lastCard&&!single&&rows.some(([n,,f])=>n===2&&(f&1))
+   const reverse=full?2*back:Math.round(back*(100+pct(1))/100)
+   const note=single?t('单张局各取较大值','One card uses the higher value for each direction'):
+    lastCard?t('仅末张生效','Last card only'):t('首张全额，逐张递减至第 8 张为零','Full on card 1, fading to zero by card 8')
+   out.textContent=t('送牌 ','Feed ')+feed+' ms · '+t('退牌 ','Reverse ')+reverse+' ms · '+note
+  }
  }
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
  const lead=Math.floor(pct.valueAsNumber*(error?ms.valueAsNumber:Math.max(end,...rows.filter(r=>r[0]<=count).map(r=>r[1])))/100)

@@ -73,7 +73,7 @@ def validate(c):
         raise ValueError('return_delay')
     if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
         raise ValueError('brake')
-    for pct in (c.EDGE_FEED,c.EDGE_BACK):
+    for pct in (c.EDGE_FEED,c.EDGE_BACK,c.EDGE_LAST_FEED,c.EDGE_LAST_BACK):
         if type(pct) is not int or (pct != 0 and not 10 <= pct <= 100):
             raise ValueError('edge')
     if type(c.EXTRA_FIRST) is not int or not 0 <= c.EXTRA_FIRST <= 54:
@@ -332,11 +332,20 @@ class Dealer:
                 if start == self.count+2 and flags & 1:
                     self.reverse_ms = 2 * c.BACK_MS
                     break
-        # Seven equal steps to zero at card 8. The last card always gets full boost.
-        weight = 7 if self.count == self.target - 1 else 7 - self.count
+        # Opening boost fades to zero by card 8. The last card has its own pair.
+        last = self.count == self.target - 1
+        weight = 7 if last else 7 - self.count
         if self.probe is None and weight > 0:
-            forward += (forward * c.EDGE_FEED * weight + 350) // 700
-            back_extra = (c.BACK_MS * c.EDGE_BACK * weight + 350) // 700
+            feed_pct, back_pct = c.EDGE_FEED, c.EDGE_BACK
+            if last:
+                if self.count:
+                    feed_pct, back_pct = c.EDGE_LAST_FEED, c.EDGE_LAST_BACK
+                else:
+                    # A one-card deal is both edges. Never add the two boosts.
+                    feed_pct = max(feed_pct, c.EDGE_LAST_FEED)
+                    back_pct = max(back_pct, c.EDGE_LAST_BACK)
+            forward += (forward * feed_pct * weight + 350) // 700
+            back_extra = (c.BACK_MS * back_pct * weight + 350) // 700
             self.reverse_ms = max(self.reverse_ms, c.BACK_MS + back_extra)
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)

@@ -6,7 +6,8 @@ DEFAULTS = dict(SEATS=(15,60,105,150), CARDS_EACH=27,
                 SPEED=-100, FEED_MS=255, BACK_SPEED=100, BACK_MS=100,
                 PARK=15, TURN_DPS=90, ACCEL_MS=300, DECEL_MS=300, SETTLE_MS=0,
                 DEAL_MODE=0, LEAD_PCT=100, RETURN_DPS=150, EXTRA_FIRST=0,
-                EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=100, SEQ_OFFSET=0,
+                EDGE_FEED=0, EDGE_BACK=0, EDGE_LAST_FEED=0, EDGE_LAST_BACK=0,
+                BRAKE_MS=100, SEQ_OFFSET=0,
                 RETURN_DELAY_MS=50, CURVE=(), HOLD_MS=250)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
@@ -200,6 +201,9 @@ class Storage:
             # Earlier versions read only positions 0..2 and can still load this slot.
             data['EDGE_FEED'] = saved[3] if len(saved)>3 else 0
             data['EDGE_BACK'] = saved[4] if len(saved)>4 else 0
+            # Prior releases shared the opening pair with the last card.
+            data['EDGE_LAST_FEED'] = saved[13] if len(saved)>13 else data['EDGE_FEED']
+            data['EDGE_LAST_BACK'] = saved[14] if len(saved)>14 else data['EDGE_BACK']
             data['BRAKE_MS'] = saved[5] if len(saved)>5 else DEFAULT_BRAKE_MS
             data['SEQ_OFFSET'] = saved[6] if len(saved)>6 else 0
             data['RETURN_DELAY_MS'] = saved[7] if len(saved)>7 else 0
@@ -290,7 +294,8 @@ class Storage:
         del data['EXTRA_FIRST']
         presets[str(len(cfg.SEATS))].extend([data.pop('EDGE_FEED'),data.pop('EDGE_BACK'),
                                             data.pop('BRAKE_MS'),data.pop('SEQ_OFFSET'),
-                                            data.pop('RETURN_DELAY_MS'),50,0,20,data.pop('CURVE'),data.pop('HOLD_MS')])
+                                            data.pop('RETURN_DELAY_MS'),50,0,20,data.pop('CURVE'),data.pop('HOLD_MS'),
+                                            data.pop('EDGE_LAST_FEED'),data.pop('EDGE_LAST_BACK')])
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)

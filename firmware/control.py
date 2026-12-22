@@ -293,7 +293,8 @@ class Control:
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
-                             'EDGE_FEED','EDGE_BACK','BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS',
+                             'EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK',
+                             'BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS',
                              'CURVE')
                    for k in msg['cfg']):
                 raise ValueError('settings')
@@ -319,7 +320,7 @@ class Control:
                 config = values(c)
                 config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0, SEQ_OFFSET=0)
                 if op == 'one':
-                    config.update(EDGE_FEED=0,EDGE_BACK=0)
+                    config.update(EDGE_FEED=0,EDGE_BACK=0,EDGE_LAST_FEED=0,EDGE_LAST_BACK=0)
                 c = Profile(config, len(c.SEATS))
                 self.active(now, motion=True)
                 self.single_seat = i
