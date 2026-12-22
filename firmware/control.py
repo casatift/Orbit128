@@ -1,4 +1,4 @@
-from dealer import Dealer
+from dealer import Dealer, MAX_PLAYERS
 from profiles import apply_idle, values, Profile
 from deal_button import DealButton
 
@@ -191,7 +191,7 @@ class Control:
             config = values(c)
             config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
                           DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0, HOLD_MS=0)
-            c = Profile(config)
+            c = Profile(config, len(c.SEATS), shuffle=True)
         self.active(now, motion=True)
         self.single = d.fixed_test = False
         self.shuffling = shuffle
@@ -241,7 +241,10 @@ class Control:
             config['PARK']=angle
             for field in ('TURN_DPS','ACCEL_MS','DECEL_MS','SETTLE_MS'):
                 config[field]=msg.get('params',{}).get(field,config[field])
-            d.cfg=Profile(config)
+            players = msg.get('players', len(self.saved.SEATS))
+            if type(players) is not int or not 1 <= players <= MAX_PLAYERS:
+                raise ValueError('seats')
+            d.cfg=Profile(config, players)
             self.active(now, motion=True)
             d.move(angle,now)
             self.trial = (axis, angle)
@@ -317,7 +320,7 @@ class Control:
                 config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0, SEQ_OFFSET=0)
                 if op == 'one':
                     config.update(EDGE_FEED=0,EDGE_BACK=0)
-                c = Profile(config)
+                c = Profile(config, len(c.SEATS))
                 self.active(now, motion=True)
                 self.single_seat = i
                 self.single = True

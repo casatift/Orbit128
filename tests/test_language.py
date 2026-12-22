@@ -54,7 +54,20 @@ def check(browser, site, languages, expected, width):
     assert lang.input_value()=='zh'
     if site=='firmware':
         page.wait_for_selector('#places input',state='attached')
-        assert page.locator('#n option').count()==8
+        assert page.locator('#n option').count()==6
+        for n in ('5','6','4','5','4'):
+            page.select_option('#n',n)
+            page.click('[data-tab=tune]')
+            slow = int(n)>4
+            assert page.is_visible('#slowNote') == slow
+            for key, base, applied in [('TURN_DPS',90,72),('RETURN_DPS',150,135),('ACCEL_MS',200,250),('DECEL_MS',200,250)]:
+                for prefix in ('#','#r'):
+                    assert page.is_disabled(prefix+key) == slow
+                    assert page.input_value(prefix+key) == str(applied if slow else base)
+            assert page.evaluate("config('save').RETURN_DPS") == 150
+            assert page.evaluate("config('save').TURN_DPS") == 90
+            check_layout(page)
+            page.click('[data-tab=deal]')
         page.fill('#cards','19')
         page.select_option('#seatPick','2')
         page.click('[data-tab=device]')
@@ -68,6 +81,10 @@ def check(browser, site, languages, expected, width):
             assert not re.search(r'[\u4e00-\u9fff]',page.inner_text('body').replace('中文','')),page.inner_text('body')
             check_layout(page)
             if tab=='device':
+                b, d, power = [page.locator(sel).bounding_box() for sel in
+                               ('#useButton', '#gear270', '#powerPanel')]
+                assert max(b['y']+b['height'], d['y']+d['height']) <= power['y']
+                assert b['y'] < d['y'] if width < 768 else b['x'] < d['x']
                 page.locator('#known .forget').first.click()
                 assert 'Forget' in page.inner_text('#forgetName')
                 page.click('#cancelForget')

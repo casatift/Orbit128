@@ -10,7 +10,7 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=[current,...['020154','020150','020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
+const builds=[current,...['020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
 const filename=(ver,build)=> (Number(build)<20154?'Orbit128-':'OrbitLite-')+ver+'.dealer'
 function archived(ver,build){
  const pkg=read('docs/'+filename(ver,build))
@@ -38,7 +38,8 @@ for(const build of builds){
   const data=read('firmware/'+name)
   if(i<3||!name.endsWith('.py'))return data
   // Match pack_update.payload for both USB and OTA.
-  return Buffer.from(data.toString().replace(/^[ \t]*(?:#[^\n]*)?\r?\n/gm,''))
+  return Buffer.from(data.toString().replace(/^[ \t]*(?:#[^\n]*)?\r?\n/gm,'')
+   .replace(/^ +/gm,spaces=>spaces.slice(spaces.length>>1)))
  })
  variants[ver]={}
  for(const [i,name] of names.entries()){

@@ -1,7 +1,7 @@
 const $=name=>document.getElementById(name)
 bindLabels({
- 'USB 未连接':'Disconnected','Orbit Lite 自动发牌机装配线稿':'Orbit Lite card dealer assembly',
- 'Orbit Lite　/　HS3 高速版自动发牌机　·　预览版':'Orbit Lite / HS3 high-speed card dealer · Preview',
+ 'USB 未连接':'Disconnected','Orbit Lite H42 弧口前挡与三轮六圈装配线稿':'Orbit Lite H42 with arched gate and six-ring feed roller',
+ 'Orbit Lite　/　HS3 · H42　/　三轮六圈':'Orbit Lite / HS3 · H42 / Six-ring roller',
  '固件安装':'Install firmware','固件版本':'Firmware version','连接主板':'Connect',
  '写入校验':'Write & verify','完成':'Finish','适配主板':'Board','原厂版本':'Factory version',
  '当前固件':'Current firmware','等待检测':'Waiting','断开电池、电机和舵机，只接 USB 数据线。':'Disconnect the battery, motor and servo. Use only a USB data cable.',

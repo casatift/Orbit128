@@ -19,7 +19,7 @@ class Memory(dict):
     set_i32=set_blob=dict.__setitem__
 
 def run(hold,mode=SEQUENTIAL,op='start',lead=100,back=90,rounds=27,interrupt=None):
-    store=Storage(Memory())
+    store=Storage(Memory(s3_button=0))
     store.save(dict(DEAL_MODE=mode,PARK=15,SEATS=[15,60,105,150],CARDS_EACH=rounds,
         HOLD_MS=hold,FEED_MS=265,SPEED=-100,RETURN_DPS=120,TURN_DPS=75,ACCEL_MS=300,
         DECEL_MS=300,SETTLE_MS=200,RETURN_DELAY_MS=100,BRAKE_MS=100,BACK_MS=back,
@@ -79,7 +79,7 @@ def verify():
     for m in (RETURN,SPREAD):run(150,mode=m,rounds=4)
     run(150,op='shuffle',rounds=4)
     for op in ('stop','pause'):run(500,interrupt=op,rounds=2)
-    nvs=Memory()
+    nvs=Memory(s3_button=0)
     store=Storage(nvs)
     for bad in (-1,1001,True,1.5):reject(lambda:store.save(dict(HOLD_MS=bad)))
     store.save(dict(HOLD_MS=823))

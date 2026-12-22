@@ -1,4 +1,4 @@
-import asyncio, os, sys, tempfile, types
+import ast, asyncio, os, sys, tempfile, types
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/'firmware'))
@@ -28,9 +28,14 @@ async def test():
         version='.'.join(str(int(code[i:i+2])) for i in (0,2,4))
         brand='OrbitLite' if int(code)>=20154 else 'Orbit128'
         return (root/f'docs/{brand}-v{version}.dealer').read_bytes()
+    for name in pack_update.FILES:
+        if name.endswith('.py'):
+            original = (root/'firmware'/name).read_bytes()
+            packed = pack_update.payload(name)
+            assert ast.dump(ast.parse(original)) == ast.dump(ast.parse(packed)), name
     latest=pack_update.package(current)
     assert latest==package(build)
-    previous={int(code):package(code) for code in ('020154','020150','020142','020136','020135','020132','020131','020130')}
+    previous={int(code):package(code) for code in ('020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():

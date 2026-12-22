@@ -2,7 +2,7 @@ import os
 from deal_button import command
 
 CARD_GAP_MS = 50
-MAX_PLAYERS = 8
+MAX_PLAYERS = 6
 DEFAULT_BRAKE_MS = 60
 FIRST_WAIT_MS = 3000
 HOME_FRAME_MS = 20
@@ -90,7 +90,7 @@ def validate(c):
             and all(type(a) in (int,float) and 5 <= a <= 175 and int(a*2)==a*2 for a in c.SEATS)
             ):
         raise ValueError('seats / count')
-    if c.DEAL_MODE == SEQUENTIAL and c.RETURN_DPS > c.TURN_DPS and delta:
+    if c.DEAL_MODE == SEQUENTIAL and c.return_dps > c.turn_dps and delta:
         target = c.SEATS[0] + delta
         if target < 0 or any(target <= v < c.SEATS[0] for v in c.SEATS[1:]):
             raise ValueError('offset')
@@ -162,7 +162,7 @@ class Dealer:
         self.return_delay = 0
         self.return_ready = None
         # Use the same corrected endpoint for overlap, deceleration and resume.
-        if wrap and c.RETURN_DPS > c.TURN_DPS:
+        if wrap and c.return_dps > c.turn_dps:
             target += c.SEQ_OFFSET
             self.return_delay = c.RETURN_DELAY_MS
         # PG001 has no position feedback. Start at the last commanded angle.
@@ -179,9 +179,9 @@ class Dealer:
         if not self.fixed_test and self.target > 1:
             index = self.count + (1 if next_card else 0)
             self.lead_ms = self.base_feed(index) * c.LEAD_PCT // 100
-        rate = (c.RETURN_DPS if wrap else c.TURN_DPS) / 1000.0
-        up, down = c.ACCEL_MS, c.DECEL_MS
-        normal = c.TURN_DPS / 1000.0
+        rate = (c.return_dps if wrap else c.turn_dps) / 1000.0
+        up, down = c.accel_ms, c.decel_ms
+        normal = c.turn_dps / 1000.0
         self.taper = 0
         if wrap and rate > normal:
             # Integrate a fast-to-normal ramp, then decelerate as for an ordinary seat.
@@ -260,7 +260,7 @@ class Dealer:
         angle = c.SEATS[seat]
         # Extras and the first regular card share the same stationary aim.
         opening = (index <= c.EXTRA_FIRST and seat == 0 and len(c.SEATS) > 1
-                   and c.DEAL_MODE == SEQUENTIAL and c.RETURN_DPS > c.TURN_DPS
+                   and c.DEAL_MODE == SEQUENTIAL and c.return_dps > c.turn_dps
                    and c.SEQ_OFFSET != 0)
         if opening:
             angle += c.SEQ_OFFSET / 2

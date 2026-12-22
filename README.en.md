@@ -2,13 +2,36 @@
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.59 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.59.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.62 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.62.dealer) · [Controls and tuning](firmware/README.en.md)
 
-Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–8 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
+Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–6 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
 **Preview** · USB installation has been simulated. Validation on a factory board is still pending. The installer targets CyberBrick RC **01.00.00.13** on ESP32-C3 and depends on the existing factory MicroPython runtime and motor drivers. This repository does not include the factory runtime or a flash image for blank chips.
 
-## Version 2.1.59
+## H42 build
+
+Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller with six silicone rings, an open deck, a revised arched gate and an upright PC003 battery. The STEP files, illustrated assembly guide and BOM are in the model package.
+
+## Version 2.1.62
+
+- With five or six players, sequential returns between rounds use 90% of the saved return speed. A setting of 150°/s gives 135°/s. Select one to four players to edit the base speed. Final parking and shuffle use the normal turn speed.
+
+**Before the first deal** · Power-up stays locked. Verify the S1 drive before unlocking. Counted jobs continue offline. Keep the power switch accessible.
+
+<details>
+<summary>Previous releases and migration notes</summary>
+
+## Version 2.1.61 (archive)
+
+- Choose up to six players. Upgrading from seven or more switches to the six-player preset when available. Check the counts and extras before starting.
+- With 5 or 6 players, S1 uses 80% of the base maximum speed and 1.25 times each ramp duration. The default 90°/s and 300 ms ramps become 72°/s and 375 ms. Sequential return speed and roller settings stay unchanged. Tuning displays the effective values. Select 1–4 players to edit the base values.
+
+## Version 2.1.60 (archive)
+
+- New installations deal 27 cards each to four seats in Sequential mode. One segment feeds for 255 ms with 100% lead, then brakes for 100 ms and reverses for 100 ms. The hold before return is 250 ms. Upgrades keep saved settings and presets.
+- Device starts with the S3 button, S1 drive and power settings. S3 defaults to on and respects saved choices. With no button connected, use the browser for normal controls and power cycle to wake from offline sleep. Both timers default to off.
+
+## Version 2.1.59 (archive)
 
 - Both drives use Orbit Lite. Under **Device**, the default is 180° with 40/20 gears. Select 270° only with 36/24 gears and a compatible positional servo. The 270° option awaits hardware testing. Remove the drive gear for the first travel check. Older firmware supports 180° only.
 - **Tuning → S1 → Hold before return** adds a 0–1000 ms dwell, initially 150 ms. Sequential rounds and final parking use it. M2 can reverse during the hold.
@@ -37,10 +60,12 @@ Changes since 2.1.36 apply to both the USB installer and OTA package.
 
 The installer and the controller use the first Chinese or English entry in your browser preferences. Chinese variants display Simplified Chinese. Other languages fall back to English if neither is listed. Choose **Auto**, **中文** or **English** in the header. Each browser remembers the selection separately for each site. The controls also work on the device hotspot without internet access. Choose the installer language before connecting USB. Earlier device firmware needs an update to display bilingual controls.
 
+</details>
+
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.59** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.62** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
 4. Join **Orbit Lite** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. Power-up stays locked. Check the drive type first. S1 parks on unlock. Check the direction before loading cards.
@@ -61,6 +86,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020159` in `firmware/build.txt` means 2.1.59. The installer also offers archived packages 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020162` in `firmware/build.txt` means 2.1.62. The installer also offers archived packages 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
 - Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

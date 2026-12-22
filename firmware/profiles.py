@@ -2,12 +2,12 @@ import json
 from dealer import validate, SPREAD, DEFAULT_BRAKE_MS, MAX_PLAYERS
 
 # Shared with the OTA build, independent of the device's original settings.py.
-DEFAULTS = dict(SEATS=(15,45,75,105,135,165), CARDS_EACH=1,
-                SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70,
-                PARK=15, TURN_DPS=90, ACCEL_MS=200, DECEL_MS=200, SETTLE_MS=100,
-                DEAL_MODE=0, LEAD_PCT=50, RETURN_DPS=90, EXTRA_FIRST=0,
-                EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=DEFAULT_BRAKE_MS, SEQ_OFFSET=0,
-                RETURN_DELAY_MS=0, CURVE=(), HOLD_MS=150)
+DEFAULTS = dict(SEATS=(15,60,105,150), CARDS_EACH=27,
+                SPEED=-100, FEED_MS=255, BACK_SPEED=100, BACK_MS=100,
+                PARK=15, TURN_DPS=90, ACCEL_MS=300, DECEL_MS=300, SETTLE_MS=0,
+                DEAL_MODE=0, LEAD_PCT=100, RETURN_DPS=150, EXTRA_FIRST=0,
+                EDGE_FEED=0, EDGE_BACK=0, BRAKE_MS=100, SEQ_OFFSET=0,
+                RETURN_DELAY_MS=50, CURVE=(), HOLD_MS=250)
 FIELDS = tuple(DEFAULTS)
 KEYS = ('config_a', 'config_b')
 MAX_BYTES = 1536
@@ -35,7 +35,7 @@ class Profile:
     def total(self):
         return len(self.SEATS) * self.CARDS_EACH + self.EXTRA_FIRST
 
-    def __init__(self, data):
+    def __init__(self, data, players=None, shuffle=False):
         if set(data) != set(FIELDS):
             raise ValueError('missing or unknown field')
         for k in FIELDS:
@@ -65,6 +65,15 @@ class Profile:
                 raise ValueError(k)
             # HS3 has one less gear stage. Old profiles may still have a positive sign.
             setattr(self, k, -abs(v) if k == 'SPEED' else v)
+        # Keep base values in NVS and sync. Temporary one/two-pile jobs
+        # inherit the selected player count, not their synthetic seat count.
+        slow = (len(self.SEATS) if players is None else players) > 4
+        self.turn_dps = self.TURN_DPS * 4 / 5 if slow else self.TURN_DPS
+        self.accel_ms = self.ACCEL_MS * 5 / 4 if slow else self.ACCEL_MS
+        self.decel_ms = self.DECEL_MS * 5 / 4 if slow else self.DECEL_MS
+        self.return_dps = self.RETURN_DPS * 9 / 10 if slow else self.RETURN_DPS
+        if shuffle:
+            self.return_dps = self.turn_dps
         validate(self)
 
 
@@ -130,7 +139,8 @@ class Storage:
             return self.nvs.get_i32('s3_button') == 1
         except OSError as exc:
             if exc.args and exc.args[0] in (-4354, 4354, 2, -2):
-                return False
+                # Legacy deep sleep without a saved S3 preference stays button-free.
+                return not self.power()[1]
             raise
 
     def save_button(self, enabled):
@@ -160,6 +170,8 @@ class Storage:
                 or (sleep and standby >= sleep)):
             raise ValueError('power')
         if self.power() != (standby,sleep):
+            # Preserve the chosen wake mode across timer changes and reboots.
+            self.nvs.set_i32('s3_button', int(self.button_enabled()))
             self.nvs.set_i32('power_v2', standby*2048 + sleep)
             self.nvs.commit()
             if self.power() != (standby,sleep):
@@ -191,21 +203,24 @@ class Storage:
             data['BRAKE_MS'] = saved[5] if len(saved)>5 else DEFAULT_BRAKE_MS
             data['SEQ_OFFSET'] = saved[6] if len(saved)>6 else 0
             data['RETURN_DELAY_MS'] = saved[7] if len(saved)>7 else 0
-            data['HOLD_MS'] = saved[12] if len(saved)>12 else DEFAULTS['HOLD_MS']
+            data['HOLD_MS'] = saved[12] if len(saved)>12 else 150
             data['CURVE'] = saved[11] if len(saved)>11 else ()
             if len(saved)>3:
                 del saved[3:]
             # Read global tuning from the old active preset before retiring it.
-            presets.pop('9',None)
-            presets.pop('10',None)
-            if len(data['SEATS']) in (9,10):
-                eight = presets.get(str(MAX_PLAYERS))
-                if eight:
-                    data['SEATS'],data['CARDS_EACH'] = eight[:2]
-                    data['EXTRA_FIRST'] = eight[2] if len(eight)>2 else 0
+            for count in range(MAX_PLAYERS+1,11):
+                presets.pop(str(count),None)
+            if MAX_PLAYERS < len(data['SEATS']) <= 10:
+                fallback = presets.get(str(MAX_PLAYERS))
+                if fallback:
+                    data['SEATS'],data['CARDS_EACH'] = fallback[:2]
+                    data['EXTRA_FIRST'] = fallback[2] if len(fallback)>2 else 0
                 else:
-                    data['PARK'] = DEFAULTS['PARK']
-                    data['SEATS'] = [data['PARK']+i*22.5 for i in range(MAX_PLAYERS)]
+                    try:
+                        data['SEATS'] = anchored(range(0,180,30),data['PARK'])
+                    except ValueError:
+                        data['PARK'] = DEFAULTS['PARK']
+                        data['SEATS'] = [data['PARK']+i*30 for i in range(MAX_PLAYERS)]
             if version == 1:
                 data['PARK'] = DEFAULTS['PARK']
                 data['SEATS'] = anchored(data['SEATS'], data['PARK'])
@@ -214,11 +229,21 @@ class Storage:
             if data['SEATS'][0] != data['PARK']:
                 return False
             data.setdefault('DEAL_MODE', 0)
-            data.setdefault('LEAD_PCT', DEFAULTS['LEAD_PCT'])
+            data.setdefault('LEAD_PCT', 50)
             data.setdefault('RETURN_DPS', data['TURN_DPS'])
             if type(data['DEAL_MODE']) is int and data['DEAL_MODE'] == 1:
                 data['DEAL_MODE'] = SPREAD
-            return seq, Profile(data), presets
+            # An older inactive offset may now be active after slowing the table.
+            # Ignore an unsafe old offset instead of invalidating the entire slot.
+            try:
+                profile = Profile(data)
+            except ValueError as err:
+                if (not err.args or err.args[0] != 'offset' or len(data['SEATS']) <= 4
+                        or not data['TURN_DPS']*8 < data['RETURN_DPS']*9 or data['RETURN_DPS'] > data['TURN_DPS']):
+                    raise
+                data['SEQ_OFFSET'] = 0
+                profile = Profile(data)
+            return seq, profile, presets
         except (ValueError, TypeError, KeyError, IndexError, OverflowError):
             return False
 
@@ -237,7 +262,7 @@ class Storage:
             print('Damaged profile ignored. Check calibration before dealing.')
         if best:
             return best
-        return (0, None, Profile(DEFAULTS), {})
+        return (0, None, Profile(DEFAULTS), {'6':[[15,45,75,105,135,165],1,0]})
 
     def load(self):
         _, _, cfg, self.presets = self.latest()
