@@ -10,7 +10,7 @@ const names=['boot.py','settings.py','loader.py','deal_button.py','dealer.py','p
 const base={}, variants={}
 const current=read('firmware/build.txt','utf8').trim()
 if(!/^\d{6}$/.test(current)||!Number(current))throw Error('Expected six-digit build')
-const builds=[current,...['020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
+const builds=[current,...['020163','020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130'].filter(v=>v!==current)]
 const filename=(ver,build)=> (Number(build)<20154?'Orbit128-':'OrbitLite-')+ver+'.dealer'
 function archived(ver,build){
  const pkg=read('docs/'+filename(ver,build))

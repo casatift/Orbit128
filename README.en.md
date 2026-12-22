@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.63 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.63.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.64 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.64.dealer) · [Controls and tuning](firmware/README.en.md)
 
 Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–6 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
@@ -12,14 +12,18 @@ Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to dea
 
 Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller with six silicone rings, an open deck, a revised arched gate and an upright PC003 battery. The STEP files, illustrated assembly guide and BOM are in the model package.
 
-## Version 2.1.63
+## Version 2.1.64
 
-- Set feed and reverse boosts separately for the first and last cards under **Tuning → M2 roller**. Both pairs inherit the previous settings. The opening boost fades to zero by card 8.
+- Feed and reverse boosts now increase gradually over the final eight cards, starting at zero and reaching the selected percentages on the last card. The delay before reverse stays fixed.
 
 **Before the first deal** · Power-up stays locked. Verify the S1 drive before unlocking. Counted jobs continue offline. Keep the power switch accessible.
 
 <details>
 <summary>Previous releases and migration notes</summary>
+
+## Version 2.1.63 (archive)
+
+- Set feed and reverse boosts separately for the first and last cards under **Tuning → M2 roller**. Both pairs inherit the previous settings. The opening boost fades to zero by card 8.
 
 ## Version 2.1.62 (archive)
 
@@ -69,7 +73,7 @@ The installer and the controller use the first Chinese or English entry in your 
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.63** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.64** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
 4. Join **Orbit Lite** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. Power-up stays locked. Check the drive type first. S1 parks on unlock. Check the direction before loading cards.
@@ -90,6 +94,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020163` in `firmware/build.txt` means 2.1.63. The installer also offers archived packages 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020164` in `firmware/build.txt` means 2.1.64. The installer also offers archived packages 2.1.63, 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
 - Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

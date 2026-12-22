@@ -104,6 +104,10 @@ def check(browser, site, languages, expected, width):
                     page.fill('#'+k,str(value))
                 assert 'Feed 546 ms · Reverse 84 ms' in page.inner_text('#edgeInfo')
                 assert 'Feed 429 ms · Reverse 105 ms' in page.inner_text('#lastInfo')
+                assert 'eighth-to-last' in page.inner_text('#lastInfo')
+                lang.select_option('zh')
+                assert '倒数第 8 张' in page.inner_text('#lastInfo')
+                lang.select_option('en')
                 saved=page.evaluate("config('save')")
                 assert [saved[k] for k in keys]==[40,20,10,50]
                 assert len({page.get_attribute('#'+k,'aria-label') for k in keys})==4

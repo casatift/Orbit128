@@ -332,20 +332,22 @@ class Dealer:
                 if start == self.count+2 and flags & 1:
                     self.reverse_ms = 2 * c.BACK_MS
                     break
-        # Opening boost fades to zero by card 8. The last card has its own pair.
-        last = self.count == self.target - 1
-        weight = 7 if last else 7 - self.count
-        if self.probe is None and weight > 0:
-            feed_pct, back_pct = c.EDGE_FEED, c.EDGE_BACK
-            if last:
-                if self.count:
-                    feed_pct, back_pct = c.EDGE_LAST_FEED, c.EDGE_LAST_BACK
-                else:
-                    # A one-card deal is both edges. Never add the two boosts.
-                    feed_pct = max(feed_pct, c.EDGE_LAST_FEED)
-                    back_pct = max(back_pct, c.EDGE_LAST_BACK)
-            forward += (forward * feed_pct * weight + 350) // 700
-            back_extra = (c.BACK_MS * back_pct * weight + 350) // 700
+        # Count the whole job, including extras. Each ramp spans seven intervals.
+        left = self.target - 1 - self.count
+        opening = max(0, 7 - self.count)
+        closing = max(0, 7 - left)
+        if self.probe is None and (opening or closing):
+            # Keep endpoints independent. In overlaps use the larger boost per
+            # direction, including a one-card deal. Round only once.
+            if self.target > 1:
+                if not self.count:
+                    closing = 0
+                elif not left:
+                    opening = 0
+            feed = max(c.EDGE_FEED * opening, c.EDGE_LAST_FEED * closing)
+            back = max(c.EDGE_BACK * opening, c.EDGE_LAST_BACK * closing)
+            forward += (forward * feed + 350) // 700
+            back_extra = (c.BACK_MS * back + 350) // 700
             self.reverse_ms = max(self.reverse_ms, c.BACK_MS + back_extra)
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)

@@ -622,8 +622,10 @@ function leadInfo(){
    const full=!lastCard&&!single&&rows.some(([n,,f])=>n===2&&(f&1))
    const reverse=full?2*back:Math.round(back*(100+pct(1))/100)
    const note=single?t('单张局各取较大值','One card uses the higher value for each direction'):
-    lastCard?t('仅末张生效','Last card only'):t('首张全额，逐张递减至第 8 张为零','Full on card 1, fading to zero by card 8')
-   out.textContent=t('送牌 ','Feed ')+feed+' ms · '+t('退牌 ','Reverse ')+reverse+' ms · '+note
+    lastCard?t('倒数第 8 张增量为零，逐张增至末张全额','From zero on the eighth-to-last card to full on the last'):t('首张全额，逐张递减至第 8 张为零','Full on card 1, fading to zero by card 8')
+   const overlap=lastCard&&count>=3&&count<14?t('。中间重叠时，送退各取较大增量。',' · Overlaps use the higher boost per direction.')
+    :''
+   out.textContent=t('送牌 ','Feed ')+feed+' ms · '+t('退牌 ','Reverse ')+reverse+' ms · '+note+overlap
   }
  }
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
