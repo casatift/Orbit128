@@ -4,7 +4,51 @@ import os
 import loader
 
 
-async def read_request(reader, host):
+def dns_reply(q):
+    # Accept one uncompressed question, dropping EDNS options. No caching.
+    if len(q)<17 or q[2]&248 or q[4:6]!=b'\0\1':
+        return
+    i=12
+    while i<len(q) and q[i]:
+        if q[i]>63:
+            return
+        i+=q[i]+1
+    if i>266 or i+5>len(q) or q[i+3:i+5]!=b'\0\1':
+        return
+    # No AAAA data on this IPv4-only hotspot.
+    a=q[i+1:i+3]==b'\0\1'
+    rr=b'\xc0\x0c\0\1\0\1\0\0\0\0\0\4\xc0\xa8\4\1' if a else b''
+    return q[:2]+b'\x81\x80\0\1'+(b'\0\1' if a else b'\0\0')+b'\0\0\0\0'+q[12:i+5]+rr
+
+
+async def portal_dns():
+    import socket
+    sock=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)
+    try:
+        sock.setblocking(False)
+        sock.bind(('192.168.4.1',53))
+        while True:
+            try:
+                packet=sock.recvfrom(512)
+                if not packet:
+                    await asyncio.sleep_ms(30)
+                    continue
+                q,peer=packet
+                if peer[0].startswith('192.168.4.'):
+                    answer=dns_reply(q)
+                    if answer:
+                        sock.sendto(answer,peer)
+            except (OSError,MemoryError):
+                await asyncio.sleep_ms(30)
+            else:
+                await asyncio.sleep_ms(3)
+    except OSError:
+        print('Hotspot DNS unavailable')
+    finally:
+        sock.close()
+
+
+async def read_request(reader, host, portal=False):
     buf = b''
     while b'\r\n\r\n' not in buf:
         chunk = await reader.read(384)
@@ -19,10 +63,13 @@ async def read_request(reader, host):
         k, v = line.split(':',1)
         fields[k.lower()] = v.strip()
     authority = fields.get('host','').lower()
-    if authority not in (host, host+':80','dealer.local','dealer.local:80'):
-        raise ValueError('host')
-    if method == 'GET' and path in ('/', '/index.html'):
+    local = authority in (host, host+':80','dealer.local','dealer.local:80')
+    if method == 'GET' and local and path.split('?',1)[0] in ('/', '/index.html'):
         return None
+    if portal and method in ('GET','HEAD') and (not local or path not in ('/','/index.html','/favicon.ico')):
+        return False
+    if not local:
+        raise ValueError('host')
     if method != 'POST' or path not in ('/api','/update') or fields.get('x-dealer') != '1':
         raise ValueError('request')
     origin = fields.get('origin')
@@ -132,6 +179,7 @@ def stage_wifi(msg):
 class Web:
     def __init__(self, app, host, clock, info):
         self.info = info
+        self.portal = info['mode']=='ap' and host=='192.168.4.1'
         self.app, self.host, self.clock = app, host, clock
         self.busy = 0
         self.diag = None
@@ -146,8 +194,8 @@ class Web:
             self.busy += 1
             if self.busy <= 3:
                 # Only OTA needs the long deadline. Idle sockets release their slot early.
-                msg = await asyncio.wait_for(read_request(reader,self.host), 3)
-                limit = 35 if type(msg) is tuple else 15 if msg is None else 18 if msg.get('op')=='scan' else 3
+                msg = await asyncio.wait_for(read_request(reader,self.host,self.portal), 3)
+                limit = 35 if type(msg) is tuple else 15 if msg is None or msg is False else 18 if msg.get('op')=='scan' else 3
                 await asyncio.wait_for(self.respond(msg,reader,writer), limit)
             else:
                 self.rejected += 1
@@ -167,6 +215,11 @@ class Web:
 
     async def respond(self, msg, reader, writer):
         try:
+            if msg is False:
+                writer.write(b'HTTP/1.1 302 Found\r\nLocation: http://192.168.4.1/\r\n'
+                             b'Cache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+                await writer.drain()
+                return
             if msg is None:
                 self.app.idle_at = self.clock()
                 size = os.stat(loader.folder+'index.html')[6]
@@ -200,9 +253,8 @@ class Web:
                 if op in ('wifi','relock','scan'):
                     a = self.app
                     a.idle_at = self.clock()
-                    relock = op=='wifi' and msg.get('mode') in ('forget','saved') and msg.get('relock') is True
-                    if a.updating or a.dealer.state!='idle' or a.trial or a.dealer.probe is not None or (op!='relock' and a.live and not relock):
-                        raise ValueError('locked_only')
+                    if a.updating or a.dealer.state!='idle' or a.trial or a.dealer.probe is not None:
+                        raise ValueError('busy')
                     if msg.get('serial')!=a.serial or msg.get('rev')!=a.revision:
                         raise ValueError('stale')
                     if op=='scan':

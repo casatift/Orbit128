@@ -1,114 +1,91 @@
-"""Independent first/last timing, device API and profile migration without hardware."""
+"""Segment timing, 2.1.65 migration and final card motor sequence without hardware."""
 import json
 from test_drive import Memory, Control, DryBoard, Storage, reject
 from profiles import checksum, values
+from dealer import RETURN,SPREAD
 
-keys = ('EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK')
 
-
-def simulate(n, op='start', pct=(70,35,20,80), back=100, curve=(), extra=0, pause=False):
-    store = Storage(Memory(s3_button=0))
-    store.save(dict(SEATS=[15], CARDS_EACH=n-extra, EXTRA_FIRST=extra, FEED_MS=300,
-                    BACK_MS=back, CURVE=curve, **dict(zip(keys,pct))))
-    app = Control(store, DryBoard(), lambda x,y:x-y, True)
-    d = app.dealer
-    def act(name,t):
-        return app.act(dict(id='test',op=name,seat=0,count=n,serial=app.serial,
-                            rev=app.revision,params=values(app.saved)),t)
+def run(op='start', interrupt=None, phase='feed', **opts):
+    cfg=dict(FEED_MS=285,CURVE=[[1,285,0],[49,265,0]],BACK_MS=90,BRAKE_MS=100,
+             FINAL_FEED=1,HOLD_MS=300,SEATS=[15,60,105,150],CARDS_EACH=27)
+    cfg.update(opts)
+    store=Storage(Memory(s3_button=0))
+    store.save(cfg)
+    app=Control(store,DryBoard(),lambda a,b:a-b,True)
+    d=app.dealer
+    def act(k,t):
+        return app.act(dict(id='test',op=k,rev=app.revision,serial=app.serial,
+                            seat=0,count=5,params=values(app.saved)),t)
     act(op,0)
-    times = []
-    prev = None
-    for t in range(150000):
-        if d.phase=='feed' and prev!='feed':
-            times.append((d.delay,d.reverse_ms))
-            if pause and len(times)==2:
-                act('pause',t)
+    fired=False
+    feeds=[]
+    motions=[]
+    for t in range(250000):
         prev=d.phase
         app.tick(t)
-        if d.state=='paused':
-            act('resume',t)
-        if d.state=='idle':
-            assert not app.hw.active and len(times)==n
-            return times
-    raise AssertionError(op)
+        if d.final_pass:
+            assert not d.moving and d.count==d.target-1
+            assert d.position==d.cfg.SEATS[d.order[d.count%len(d.order)]]
+            if prev!=d.phase:
+                motions.append((d.phase,d.delay))
+            if interrupt and not fired and d.phase==phase:
+                act(interrupt,t)
+                fired=True
+                if interrupt=='abort':
+                    assert not d.final_pass and not app.hw.active and d.state=='idle'
+        if d.phase=='feed' and prev!='feed':
+            feeds.append(d.delay)
+        if d.state=='idle':break
+    assert not interrupt or fired
+    assert d.state=='idle' and not app.hw.active and not d.final_pass
+    if op=='start' and interrupt not in ('stop','abort'):
+        assert d.count==d.target==app.saved.total() and d.position==d.cfg.PARK
+        assert d.tallies==[cfg['CARDS_EACH']+int(i==0)*cfg.get('EXTRA_FIRST',0)
+                           for i in range(len(cfg['SEATS']))]
+    return feeds,motions,t
 
 
 def verify():
-    opening=[(300+30*i,100+5*i) for i in range(7,0,-1)]
-    closing=[(309,111),(317,123),(326,134),(334,146),(343,157),(351,169),(360,180)]
-    for n in (14,15,16,17,54):
-        assert simulate(n)==opening+[(300,100)]*(n-14)+closing
-    for n in range(2,14):
-        times=simulate(n)
-        assert times[0]==opening[0] and times[-1]==closing[-1]
-        for i in range(1,n-1):
-            a=opening[i] if i<7 else (300,100)
-            b=closing[i-n] if i>=n-7 else (300,100)
-            assert times[i]==tuple(map(max,a,b))
-    for op in ('start','shuffle','batch'):
-        assert simulate(16,op)==opening+[(300,100)]*2+closing
-    assert simulate(16,back=0)==[(f,0) for f,b in simulate(16)]
-    assert simulate(16,pct=(0,0,20,80))==[(300,100)]*9+closing
-    assert simulate(16,pct=(70,35,0,0))==opening+[(300,100)]*9
-    assert simulate(16,curve=[[1,300,0],[15,250,1]])[-3:]==[(343,200),(293,169),(300,180)]
-    assert simulate(10,extra=3,pause=True)==simulate(10)
-    assert simulate(1)==[(510,180)]
-    for op in ('one','probe'):
-        assert simulate(1,op)==[(300,100)]
-    assert simulate(2,pct=(0,0,10,20))==[(300,100),(330,120)]
-    assert simulate(2,pct=(20,10,0,0))==[(360,110),(300,100)]
-    assert simulate(2,back=0)==[(510,0),(360,0)]
-    assert simulate(3,curve=[[1,300,0],[2,250,3],[3,220,0]])==[(510,200),(400,169),(264,180)]
-    store=Storage(Memory(s3_button=0))
-    store.save(dict(SEATS=[15,60,105,150],CARDS_EACH=27,FEED_MS=265,BACK_MS=100,
-                    EDGE_FEED=15,EDGE_BACK=10,EDGE_LAST_FEED=50,EDGE_LAST_BACK=10,
-                    HOLD_MS=300,BRAKE_MS=60))
-    app=Control(store,DryBoard(),lambda x,y:x-y,True)
-    app.begin(False,0)
-    d=app.dealer
-    times=[]
-    for t in range(200000):
-        prev=d.phase
-        app.tick(t)
-        if d.phase=='feed' and prev!='feed':
-            times.append((d.delay,d.reverse_ms))
-        if d.phase=='coast':
-            assert d.delay==60
-        if d.state=='idle':
-            break
-    assert d.state=='idle' and d.tallies==[27]*4 and len(times)==108
-    assert times[7:101]==[(265,100)]*94
-    assert times[-8:]==[(265,100),(284,101),(303,103),(322,104),
-                        (341,106),(360,107),(379,109),(398,110)]
-    print('PASS 108 cards, final eight timings',times[-8:])
-    nvs=Memory(s3_button=0)
-    store=Storage(nvs)
-    store.save(dict(EDGE_FEED=10,EDGE_BACK=30,FEED_MS=265,BACK_MS=100))
-    version,seq,data=json.loads(nvs['config_a'][8:])
-    del data['presets']['4'][13:]
-    raw=json.dumps([version,seq,data]).encode()
-    nvs['config_a']=checksum(raw)+raw
-    app=Control(Storage(nvs),DryBoard(),lambda x,y:x-y)
-    assert [getattr(app.saved,k) for k in keys]==[10,30,10,30]
-    d=app.dealer
-    for d.count in (0,107):
-        d.feed(0)
-        assert (d.delay,d.reverse_ms)==(292,130)
-    app=Control(Storage(nvs),DryBoard(),lambda x,y:x-y)
-    for k in keys:
-        for val in (-1,1,9,101,True,10.5):
-            reject(lambda: store.save({k:val}))
-    update=dict(zip(keys,[20,0,100,40]))
-    msg=dict(id='test',op='save',rev=app.revision,serial=app.serial,cfg=update)
-    result=app.act(msg,0)
-    assert all(result['cfg'][k]==v for k,v in update.items())
-    curve=[[1+i*10,265+i,0] for i in range(32)]
-    store.save(dict(SEATS=[15,75,135],CURVE=curve))
-    cfg=Storage(nvs).load()
-    assert len(cfg.CURVE)==32 and all(getattr(cfg,k)==v for k,v in update.items())
-    msg['cfg']=values(cfg)
-    assert len(json.dumps(msg)) < 1536
-    print('PASS independent boosts, short deals, pause, extras, reverse, curves, tests and NVS migration')
+    expected=[('feed',530),('coast',100),('reverse',90),('refeed',50)]*2+[('feed',530)]
+    feeds,actions,duration=run()
+    assert feeds==[285]*48+[265]*59+[530]*3 and actions==expected
+    plain,_,baseline=run(FINAL_FEED=0)
+    assert plain==[285]*48+[265]*60
+    print('PASS 108 cards, duration disabled/enabled',baseline,duration,actions)
+    for op in ('one','batch','probe','shuffle'):
+        assert run(op)[1]==[]
+    for mode in (0,RETURN,SPREAD):
+        assert run(CARDS_EACH=2,EXTRA_FIRST=1,DEAL_MODE=mode,LEAD_PCT=200)[0]==[285]*8+[570]*3
+    assert run(SEATS=[15],CARDS_EACH=1,BACK_MS=0)[1]==[('feed',570),('refeed',50)]*2+[('feed',570)]
+    assert run(CARDS_EACH=1,CURVE=[[1,285,2],[7,265,0]],ROUND_BACK=1)[1]==[
+        ('feed',550),('coast',100),('reverse',135),('refeed',50)]*2+[('feed',550)]
+    for phase in ('feed','coast','reverse','refeed'):
+        for op in ('stop','pause','abort'):
+            _,m,_=run(CARDS_EACH=1,interrupt=op,phase=phase)
+            assert sum(k=='feed' for k,v in m)==(1 if op=='abort' else 3)
+    mem=Memory(s3_button=0)
+    store=Storage(mem)
+    store.save(dict(FEED_MS=285,BACK_MS=90,CURVE=[[1,285,0],[49,265,0]],ROUND_BACK=1))
+    ver,seq,data=json.loads(mem['config_a'][8:])
+    tail=data['presets']['4']
+    del tail[16:]
+    tail[3:5]=[10,30]
+    tail[13:15]=[70,100]
+    raw=json.dumps([ver,seq,data]).encode()
+    mem['config_a']=checksum(raw)+raw
+    app=Control(Storage(mem),DryBoard(),lambda x,y:x-y)
+    assert app.saved.FINAL_FEED==0 and app.saved.ROUND_BACK==1
+    assert not any(k.startswith('EDGE_') for k in values(app.saved))
+    for bad in (-1,2,True,1.5):
+        reject(lambda:store.save(dict(FINAL_FEED=bad)))
+    for on in (1,0):
+        result=app.act(dict(op='save',id='test',cfg=dict(FINAL_FEED=on),
+                            serial=app.serial,rev=app.revision),0)
+        cfg=Storage(mem).load()
+        assert result['cfg']['FINAL_FEED']==cfg.FINAL_FEED==on
+        assert cfg.CURVE==((1,285,0),(49,265,0)) and cfg.ROUND_BACK==1
+    assert len(store.save(dict(CURVE=[[i+1,285+i,0] for i in range(32)])).CURVE)==32
+    print('PASS short games, interruptions, modes, reverse off, curves and migration')
 
 
 if __name__=='__main__':

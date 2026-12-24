@@ -23,7 +23,7 @@ def run(hold,mode=SEQUENTIAL,op='start',lead=100,back=90,rounds=27,interrupt=Non
     store.save(dict(DEAL_MODE=mode,PARK=15,SEATS=[15,60,105,150],CARDS_EACH=rounds,
         HOLD_MS=hold,FEED_MS=265,SPEED=-100,RETURN_DPS=120,TURN_DPS=75,ACCEL_MS=300,
         DECEL_MS=300,SETTLE_MS=200,RETURN_DELAY_MS=100,BRAKE_MS=100,BACK_MS=back,
-        EDGE_FEED=10,LEAD_PCT=lead))
+        LEAD_PCT=lead))
     app=Control(store,DryBoard(),lambda a,b:a-b,True)
     d=app.dealer
     assert d.cfg.HOLD_MS==hold
@@ -47,7 +47,7 @@ def run(hold,mode=SEQUENTIAL,op='start',lead=100,back=90,rounds=27,interrupt=Non
         if wait and not d.hold and d.moving:
             assert ms-holds[-1]>=hold and d.position==150
         if d.phase=='feed' and p!='feed': feeds+=1
-        if d.phase=='reverse' and p!='reverse': reverses+=1
+        if d.phase in ('preback','reverse') and p!=d.phase: reverses+=1
         if d.state=='paused':
             assert interrupt=='pause' and not app.hw.active and d.count==4
             act('resume',ms)
@@ -57,7 +57,7 @@ def run(hold,mode=SEQUENTIAL,op='start',lead=100,back=90,rounds=27,interrupt=Non
         assert feeds==4 and d.position==150
     else:
         assert feeds==rounds*4 and d.position==15 and d.count==feeds
-        assert reverses==(feeds if back else 0)
+        assert reverses==((feeds-1 if back else 0)+1)
     if not interrupt:
         n=rounds if mode==SEQUENTIAL and op=='start' and hold else 0
         assert len(holds)==n,(len(holds),n)

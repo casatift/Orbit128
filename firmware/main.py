@@ -10,7 +10,7 @@ import board
 import machine
 from profiles import Storage
 from control import Control, DryBoard
-from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi
+from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi, portal_dns
 
 # OTA keeps settings.py. Migrate the old default without changing custom SSIDs.
 AP_NAME = 'Orbit Lite' if settings.AP_NAME == 'Dealer-V2' else settings.AP_NAME
@@ -258,6 +258,8 @@ async def run():
         with open(loader.folder+'index.html','rb') as f:
             if not f.read(15).startswith(b'<!doctype html>'):
                 raise ValueError('html')
+        if web.portal:
+            asyncio.create_task(portal_dns())
         loader.ready()
         print(AP_NAME, address, 'locked', ap.active(), gc.mem_free())
         while True:

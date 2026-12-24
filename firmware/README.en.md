@@ -1,4 +1,4 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.64
+# Orbit Lite Single-Outlet Card Dealer 2.1.73
 
 **S1 drive** · On Device, lock the idle machine and save any pending edits. Leave the switch off for a 180° positional servo with 40/20 gears (default). Turn it on only for a 270° positional servo with 36/24 gears. Confirming saves the choice, clears the last angle estimate and leaves S1 off. Changing hardware requires power off. Check the servo direction and travel with the drive gear removed before engaging the gears. Older builds support only the 180° drive.
 
@@ -10,21 +10,25 @@ The 270° option assumes 500–2500 µs at 50 Hz and the same direction. It is s
 
 **Double-tap or double-click the chart** to insert a point. You can also focus the chart, choose a card with the arrow keys and press Enter. The new row keeps the current base time and ramp setting with full reverse off. Duplicate card numbers are ignored. Rounding each segment to whole milliseconds can shift some intermediate times by 1 ms.
 
+**Reorder feed times** with two or more segments. Drag a six-dot handle up or down, or focus it and press an arrow key (up or down). The time moves into the target row and intervening times shift by one row. Start cards, full reverse and ramp settings stay put. Check the chart and select Save.
+
 **Drag a point** horizontally to change its starting card or vertically to adjust its feed time. The table updates as you drag. The first point stays at card 1 and points cannot cross. Drag elsewhere on the chart to inspect times. Select Save to write changes to the board.
 
-**Feed time** starts with a single segment at card 1. Upgrading keeps your base feed time and removes the old percentage-based reduction and automatic reverse. Under Tuning → M2 roller, add up to 32 segments in ascending order. Times are whole milliseconds starting at 20 ms. The chart shows base time before boosts. Drag it to inspect individual cards.
+**Feed time** starts with a single segment at card 1. Upgrading keeps your base feed time and removes the old percentage-based reduction and automatic reverse. Under Tuning → M2 roller, add up to 32 segments in any order. Enter an unused start card, such as 22 between 2 and 44. The row moves into place automatically. Press Enter or tap the time field to enter milliseconds. Check both options before saving. You can insert a segment even if the final card is already listed. Times are whole milliseconds starting at 20 ms. The chart shows base time before final card boost. Drag it to inspect individual cards.
 
 **Ramp** interpolates linearly to the next row. Leave it unchecked to hold the current time until the next row starts. All player counts share the same card numbers. A shorter deal ends partway through the curve and retains later points.
+
+**First card boost** is on by default under Tuning → M2. Once the table has aimed, M2 feeds for 150 ms, reverses for 100 ms and stops for 100 ms. Card 1 then uses its usual segment time. This runs once per regular deal before any extras, even when normal reverse time is zero. Pausing preserves the remaining step time. Turn it off and save to start directly. Shuffling and tests skip the sequence.
+
+**Round-end reverse +50%** · In Tuning → M2 roller, enable the switch under Reverse time and save. Scheduled reverses at the end of each round use 1.5 times the base reverse duration, rounded to the nearest millisecond. For example, 95 ms becomes 143 ms. Full reverse takes priority if both apply. Zero reverse time stays off. Sequential, Zigzag and Spread count one card per player per round. Seat 1 extras, shuffle and tests are excluded. The switch defaults to off.
 
 **Full reverse** doubles the reverse duration once on the preceding card. For example, selecting it at card 34 means the reverse after card 33 takes 180 ms when the base is 90 ms. With reverse time set to zero, no reverse occurs. Save your changes.
 
 **Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page polls every 2.5 seconds when idle and every 700 ms while running. Packet loss can occur while Wi-Fi remains connected.
 
-Under **Tuning → M2 roller**, use **First card boost** and **Last card boost** to adjust feed and reverse separately. All four values are global. Each accepts 0% (off) or 10–100% in whole percentages. Upgrading from 2.1.63 retains all four settings. Older versions with a shared pair copy it to both sections.
+**Final card boost** · Enable it below the feed segments and save. Upgrading keeps the segments and removes the four opening and closing adjustments. This option defaults to off. For the last card of a regular deal the turntable completes its move before feeding. M2 runs forward, reverse, forward, reverse, forward. Each forward stroke lasts twice the final card’s segment time. The table then parks. The counter advances once. Shuffle and tests are unchanged.
 
-Card 1 takes the full opening boost. The boost falls by one seventh per card to zero at card 8. The closing boost starts at zero on the eighth-to-last card and increases by one seventh per card. The last card takes the full closing boost. Feed uses each card’s base time. Reverse uses the saved reverse time. The delay before reverse stays fixed.
-
-In short deals the first and last cards keep their own settings. For intermediate cards where the two ramps overlap, and for a one-card deal, the larger of the two calculated increases applies independently to feed and reverse. The page previews both timings in milliseconds using the corresponding segment. Times round to the nearest millisecond. Full reverse takes precedence over either reverse boost. Extras count toward the same game. Pauses and round changes do not reset the count. Shuffle and batch tests use the same rule. Test feed and Deal one use base times. Feed lead uses the base time, and zero reverse time stays off. Save once for all player counts.
+With the boost off, the final card feeds once for its segment duration. There is no reverse after the last stroke in either mode. Both intermediate reverses in boosted mode use the usual brake delay and reverse duration, including round-end reverse if enabled. Zero reverse skips both reverses. A 50 ms gap precedes the second and third feeds. Pause and Stop let the current card finish. E-stop interrupts immediately. Load exactly the requested number of cards. Extra cards can be ejected by the repeated strokes.
 
 [简体中文](README.md) · **English** · [Project overview](../README.en.md)
 
@@ -104,17 +108,19 @@ The HS3 gearbox uses a Bambu Lab LA024 motor and the LA016 single-output gear se
 | Feed lead | 100% | 0–200%, whole numbers |
 | Reverse speed | 100% | 1–100% |
 | Delay before reverse | 100 ms | 60 to 500 ms, whole milliseconds |
-| Reverse time | 100 ms | 0–1000 ms, zero disables reverse |
+| Reverse time | 100 ms | 0–1000 ms, independent of First card boost |
+| First card boost | On | Feed 150 ms, reverse 100 ms, wait 100 ms |
 | Park angle | 15° | 5–175° in 0.5° steps |
 | Max speed | 90°/s | 10–360°/s |
 | Return speed | 150°/s | 10–360°/s, initially inherits max speed on upgrade |
+| Seat 1 return offset | 0° | −10° to +10° in 0.5° steps |
 | Acceleration | 300 ms | 0–3000 ms |
 | Deceleration | 300 ms | 0–3000 ms |
 | Hold before return | 250 ms | 0–1000 ms |
 | Return feed delay | 50 ms | 0–500 ms |
 | Settle time | 0 ms | 0–3000 ms |
 
-**Timing.** In normal rounds the table starts moving toward the next seat when forward feed ends. On the last card it heads for park. M2 brakes for the selected delay before reversing. Turning can overlap both braking and reverse. Zero reverse time skips the delay. Test feed uses the current on-screen delay. Save to apply it to all player counts. At least 50 ms must pass after reverse before the next feed. Travel and settling count toward this interval. With reverse disabled, turning still starts at the end of forward feed. The motor driver uses 20 speed levels. S1 speeds refer to interpolated servo commands. Actual table rotation is approximately double the servo angle change.
+**Timing.** In normal rounds the table starts moving toward the next seat when forward feed ends. It parks after the last forward stroke of the final card. M2 brakes for the selected delay before reversing. Turning can overlap both braking and reverse. Zero reverse time skips the delay. Test feed uses the current on-screen delay. Save to apply it to all player counts. At least 50 ms must pass after reverse before the next feed. Travel and settling count toward this interval. With reverse disabled, turning still starts at the end of forward feed. The motor driver uses 20 speed levels. S1 speeds refer to interpolated servo commands. Actual table rotation is approximately double the servo angle change.
 
 **Feed lead.** Multiply feed time by the lead percentage and round down to whole milliseconds. At 280 ms and 50%, feeding may start up to 140 ms before predicted arrival. Forward motor time stays at 280 ms. Short turns or the minimum interval can reduce the lead. When upgrading settings without this field, the default is 50%.
 
@@ -124,19 +130,19 @@ Above 100%, cards can leave the roller before arrival. At 200% and 280 ms, the l
 
 **Return speed.** This applies only between Sequential rounds. When faster than Max speed, the servo slows linearly to Max speed before decelerating to zero. Short trips reduce the peak. Early feed is allowed only after the fast segment ends. With deceleration at zero the fast return still uses 200 ms for its final slowdown.
 
-**Seat 1 return offset** applies in multiplayer Sequential games when Return speed exceeds Max speed. The setting uses S1 degrees from −10° to 0° in 0.5° steps, defaults to 0°, and persists after power loss. The opening uses half the offset and waits for the move and settling delay to finish before feeding. Extras and seat 1 in the first round share this angle. Later returns use the full offset. With park at 15° and offset at −10°, the opening targets 10°, later returns target 5°, and the final park remains 15°. Other modes and tests are unaffected. The target must stay at or above 0° and cannot reach or cross another seat.
+**Seat 1 return offset** applies in multiplayer Sequential games when Return speed exceeds Max speed. The setting uses S1 degrees from −10° to +10° in 0.5° steps, defaults to 0°, and persists after power loss. The opening uses half the offset and waits for the move and settling delay to finish before feeding. Extras and seat 1 in the first round share this angle. Later returns use the full offset. With park at 15° and offset at −10°, the opening targets 10°, later returns target 5°, and the final park remains 15°. Other modes and tests are unaffected. The target must stay within 0° to 180° and cannot reach or cross another seat.
 
 For example, with a normal speed of 90°/s, return at 180°/s and deceleration at 400 ms, a long enough trip takes 200 ms to slow from 180°/s to 90°/s and 400 ms more to stop. Final parking, Zigzag, Spread and single-seat tests use normal speed.
 
 ## Device and Wi-Fi
 
-Lock the idle board before scanning, adding a network or updating firmware. The web controller uses HTTP without a login. Use an isolated, trusted network. Never expose it to the public internet.
+Scan, connect or forget Wi-Fi networks while the board is idle, whether locked or unlocked. OTA still requires a locked board. The web controller uses HTTP without a login. Use an isolated, trusted network. Never expose it to the public internet.
 
 - Tap **Network name** or its arrow to scan for 2.4 GHz networks. Close and reopen to rescan. Up to 32 names appear, with the strongest signal shown for duplicates. Choose a secured network or enter a hidden SSID manually, enter the password, then select **Save & restart**.
 - The board retains up to 10 networks across upgrades. Names take 1–32 bytes and passwords 8–63 bytes. After reboot it tries a new connection for about 20 seconds. Only successful changes are saved. On failure the previous settings remain.
-- **Connect** and **Forget** remain available for saved networks. Confirming ends the current job after any card in progress, locks the device and restarts it. Unsaved edits are lost. Requests cannot be submitted offline or during an update.
+- **Connect** and **Forget** remain available for saved networks. Finish the deal or test first. Confirming a network change restarts the board in its locked state. Scanning keeps the current lock state. Unsaved edits are lost. Requests cannot be submitted offline or during an update.
 - With one saved network the board connects directly. With several, it tries visible networks from strongest to weakest, then hidden or undetected networks. If all fail it starts its hotspot. It does not switch networks while dealing. Try [dealer.local](http://dealer.local/) or check the router for the new address.
-- The default hotspot is **Orbit Lite** with password `88888888`. Join it and open [192.168.4.1](http://192.168.4.1/). A previously forced hotspot returns to automatic selection after you connect to a saved network or successfully add one.
+- The default hotspot is **Orbit Lite** with password `88888888`. Join it and follow the network sign-in prompt if one appears. In hotspot mode the board directs network checks to the controls. If your phone does not open them automatically, stay connected and visit [192.168.4.1](http://192.168.4.1/). A previously forced hotspot returns to automatic selection after you connect to a saved network or successfully add one.
 
 ## OTA updates
 

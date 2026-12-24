@@ -205,7 +205,7 @@ async function action(){
   progress(t('写入校验完成','Write verified'),100)
   step(2)
   $('current').textContent=restore?t('RC · 待重新上电','RC · Restart required'):t('Orbit Lite · 待重新上电','Orbit Lite · Restart required')
-  state(t('可以拔线','Safe to unplug'),restore?t('请拔下再接入 USB，确认已恢复原厂 RC 启动。','Reconnect USB and confirm the factory RC program starts.'):t('请重新插拔 USB。首次安装后连接 Orbit Lite，密码 88888888，打开 http://192.168.4.1/ 核对版本。','Reconnect USB. For a first install, join Orbit Lite with password 88888888 and open http://192.168.4.1/ to check the version.'),'ok')
+  state(t('可以拔线','Safe to unplug'),restore?t('请拔下再接入 USB，确认已恢复原厂 RC 启动。','Reconnect USB and confirm the factory RC program starts.'):t('请重新插拔 USB。首次安装后连接 Orbit Lite，密码 88888888，若未自动弹出控制页，请打开 http://192.168.4.1/ 核对版本。','Reconnect USB. For a first install, join Orbit Lite with password 88888888 and check the version. If the controls do not appear, open http://192.168.4.1/.'),'ok')
   busy=false
   buttons(t('重新连接','Reconnect'))
  }catch(e){

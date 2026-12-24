@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbit Lite</title><style>
- :root { --bg-page: #F7F7F5; --bg-card: #FFFFFF; --border-hairline: #E8E8E4; --border-divider: #EFEFEA; --ink-primary: #141413; --ink-secondary: #787872; --ink-muted: #A1A19A; --accent-online: #1E7E5A; --accent-stop: #C93B2B; } * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; } body { margin: 0; background-color: var(--bg-page); color: var(--ink-primary); font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; line-height: 1.5; } .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; } .tab-panel { display: none !important; } .tab-panel.active { display: block !important; } .surface-card { background: var(--bg-card); border: 1px solid var(--border-hairline); border-radius: 12px; } button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 500; border-radius: 8px; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, opacity 150ms ease; cursor: pointer; user-select: none; white-space: nowrap; } button:disabled { opacity: 0.38; cursor: not-allowed; } .btn-primary { background: #141413; color: #FFFFFF; border: 1px solid #141413; } .btn-primary:hover:not(:disabled) { background: #2A2A28; border-color: #2A2A28; } .btn-outline { background: #FFFFFF; color: #141413; border: 1px solid var(--border-hairline); } .btn-outline:hover:not(:disabled) { background: #F7F7F5; border-color: #D2D2CA; } .btn-stop { background: #FFFFFF; color: #787872; border: 1px solid var(--border-hairline); } .btn-stop:hover:not(:disabled), .btn-stop.is-active { color: var(--accent-stop); border-color: var(--accent-stop); background: #FFFFFF; } .field { background: #FFFFFF; border: 1px solid var(--border-hairline); border-radius: 8px; color: var(--ink-primary); font-size: 13px; outline: none; transition: border-color 150ms ease; } .field:focus { border-color: var(--ink-primary); } input[type="range"].precision-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 2px; background: #E5E5E0; border-radius: 999px; outline: none; cursor: pointer; } input[type="range"].precision-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #141413; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #141413; transition: transform 140ms ease; } input[type="range"].precision-slider::-webkit-slider-thumb:hover { transform: scale(1.15); } input[type="range"].precision-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #141413; border: 2px solid #FFFFFF; box-shadow: 0 0 0 1px #141413; } .switch-pill { position: relative; width: 40px; height: 22px; border-radius: 999px; background: #E2E2DC; border: none; cursor: pointer; transition: background-color 180ms ease; flex-shrink: 0; } .switch-pill:checked { background: #141413; } .switch-pill::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; transition: transform 180ms ease; } .switch-pill:checked::after { transform: translateX(18px); } input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; } input[type="number"] { -moz-appearance: textfield; } #toast { transition: opacity 180ms ease, transform 180ms ease; } 
+:root{--bg-page:#F7F7F5;--bg-card:#FFFFFF;--border-hairline:#E8E8E4;--border-divider:#EFEFEA;--ink-primary:#141413}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background-color:var(--bg-page);color:var(--ink-primary);font-family:"Inter",-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;line-height:1.5}.mono{font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-numeric:tabular-nums}.surface-card{background:var(--bg-card);border:1px solid var(--border-hairline);border-radius:12px}button{display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:500;border-radius:8px;transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,opacity 150ms ease;cursor:pointer;user-select:none;white-space:nowrap}button:disabled{opacity:0.38;cursor:not-allowed}.btn-primary{background:#141413;color:#FFFFFF;border:1px solid #141413}.btn-primary:hover:not(:disabled){background:#2A2A28;border-color:#2A2A28}.btn-stop{background:#FFFFFF;color:#787872;border:1px solid var(--border-hairline)}.btn-stop:hover:not(:disabled),.btn-stop.is-active{color:var(--accent-stop);border-color:var(--accent-stop);background:#FFFFFF}.field{background:#FFFFFF;border:1px solid var(--border-hairline);border-radius:8px;color:var(--ink-primary);font-size:13px;outline:none;transition:border-color 150ms ease}.field:focus{border-color:var(--ink-primary)}input[type="range"].precision-slider{-webkit-appearance:none;appearance:none;width:100%;height:2px;background:#E5E5E0;border-radius:999px;outline:none;cursor:pointer}input[type="range"].precision-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:14px;height:14px;border-radius:50%;background:#141413;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #141413;transition:transform 140ms ease}input[type="range"].precision-slider::-webkit-slider-thumb:hover{transform:scale(1.15)}input[type="range"].precision-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#141413;border:2px solid #FFFFFF;box-shadow:0 0 0 1px #141413}.switch-pill{position:relative;width:40px;height:22px;border-radius:999px;background:#E2E2DC;border:none;cursor:pointer;transition:background-color 180ms ease;flex-shrink:0}.switch-pill:checked{background:#141413}.switch-pill::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;transition:transform 180ms ease}.switch-pill:checked::after{transform:translateX(18px)}input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}input[type="number"]{-moz-appearance:textfield}
 [hidden],#msg:empty,#tallies:empty{display:none!important}
 body{font-size:14px;padding-bottom:65px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
 input,select,button,fieldset,h2,p{margin:0;padding:0;min-width:0;font:inherit;color:inherit;border:0}
@@ -79,7 +79,7 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]{display:block;height:28px;background:linear-gradient(#e5e5e0,#e5e5e0) no-repeat center/100% 2px;margin-bottom:7px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
-#edges,#lastEdge,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
+#firstRow,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
 #curve h2{margin:0;font-size:16px;font-weight:600;color:inherit}
 #segments{background:#f7f7f5;border:1px solid #e8e8e4;border-radius:16px;padding:3px 8px;font-size:12px}
 #plot{background:#f7f7f5;border-radius:10px;padding:10px;margin:12px 0 16px}
@@ -88,17 +88,24 @@ input[type=number]{text-align:right;font-size:13px}
 #points .grab input[type=number]{border-color:#141413;background:#f7f7f5}
 .pt{display:grid;grid-template-columns:1fr 1.22fr 1.05fr .75fr 27px;gap:4px;align-items:center;text-align:center}
 #heads{font-size:12px;color:#676761;line-height:16px;margin-bottom:8px}
-#points .pt{min-height:52px;border-top:1px solid #efefea}
+#points .pt{scroll-margin:115px 0 85px;min-height:52px;border-top:1px solid #efefea}
 #tune #points input[type=number]{width:100%;height:35px;text-align:center;padding:0 2px;font-size:14px;appearance:textfield}
 #points input::-webkit-inner-spin-button{appearance:none}
 #points input[readonly]{background:#f7f7f5;color:#70706a}
 #points label{display:grid;place-items:center;height:42px}
 #points input[type=checkbox]{width:19px;height:19px;accent-color:#141413;cursor:pointer}
 #points button{border:none;padding:0;font-size:20px}
+#curve:not(.multi) :is(.sort,#sortTip){display:none}
+.multi .pt{position:relative;padding-left:30px}
+#points .sort{position:absolute;left:-4px;width:32px;height:46px;touch-action:none;cursor:grab}
+.sort:before{content:"";width:14px;height:21px;background:radial-gradient(#70706a 1.5px,transparent 2px) 0 0/7px 7px}
+#points .sort:active{cursor:grabbing}
+#points input.lift{position:relative;z-index:1;background:#141413;color:white;pointer-events:none}
+#sortTip{margin-bottom:10px}
 #addPoint{width:100%;margin:6px 0 10px}
 #curve small{display:block;line-height:1.7}
 #curveError{font-size:12px;font-weight:600}
-#edgeInfo,#lastInfo{display:block;margin:0 0 10px}
+#finalInfo{display:block;margin:5px 0 10px;line-height:1.6}
 #device .field{width:100%;height:39px;font-size:13px}
 #device label,#link,#fileName,#device p{font-size:12px;color:#70706a}
 #device .field,.file,#keyStatus,#link{margin-top:7px}
@@ -136,7 +143,9 @@ input[type=number]{text-align:right;font-size:13px}
 #nearby [aria-selected=true]{background:#f2f2ef}
 #nearby{max-height:184px;overflow:auto;overscroll-behavior:contain}
 #nearby small{flex:none}
-#device .switch-pill{appearance:none;padding:0}
+#device .switch-pill,#ROUND_BACK,#FIRST_FEED,#FINAL_FEED{appearance:none;padding:0}
+#roundRow{margin-bottom:14px}
+#roundInfo{display:block;margin-top:4px}
 .password,.file{position:relative}
 #pwd{padding-right:44px}
 #eye{position:absolute;bottom:2px;right:3px;width:36px;height:35px;border:none;color:#787872;padding:0}
@@ -190,9 +199,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 </style></head>
 <body>
 <header><div class="wrap bar">
-<div class="brand"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-<path d="M8 1.2C8 1.2 2.4 6.1 2.4 9.6C2.4 11.7 4 13.1 5.8 13.1C6.7 13.1 7.4 12.7 7.8 12.1L6.7 14.8H9.3L8.2 12.1C8.6 12.7 9.3 13.1 10.2 13.1C12 13.1 13.6 11.7 13.6 9.6C13.6 6.1 8 1.2 8 1.2Z"/>
-</svg>Orbit Lite <small id="build" class="mono"></small></div>
+<div class="brand"><svg width="16" height="16" viewBox="395 31 46 44" aria-hidden="true"><path fill="currentColor" d="M420.806 36C423.186 47 427.827 50 438.495 53C426.602 57 420.911 60 414.856 70C412.301 60 407.66 57 397.167 53C408.885 50 414.576 47 420.806 36Z"/></svg>Orbit Lite <small id="build" class="mono"></small></div>
 <nav aria-label="页面"><button data-tab="deal" class="on">发牌</button><button data-tab="seats">座位</button><button data-tab="tune">调校</button><button data-tab="device">设备</button></nav>
 <div class="row"><span id="connection">等待连接</span><select id="language" aria-label="语言 / Language"><option value="auto">Auto</option><option value="zh" lang="zh-CN">中文</option><option value="en" lang="en">English</option></select></div></div>
 <div class="strip top"><div class="wrap bar">
@@ -243,19 +250,24 @@ progress{width:100%;height:5px;accent-color:#141413}
 <div class="row"><div class="actions"><button id="even">均分</button><button id="flip">反向</button></div><button class="save btn-primary">保存</button></div></article>
 </section>
 <section id="tune" hidden>
-<article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div><small id="leadInfo"></small>
+<article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div>
+<label class="row" id="roundRow"><span>每轮末张退牌 +50%<small id="roundInfo"></small></span><input type="checkbox" id="ROUND_BACK" class="switch-pill" role="switch" aria-label="每轮末张退牌 +50%" aria-describedby="roundInfo"></label>
+<small id="leadInfo"></small>
 <div id="curve">
 <div class="row"><h2>送牌时间</h2><span id="segments"></span></div>
 <small id="curveTotal"></small><small>双击曲线加点。拖动圆点，左右改张号，上下改时间。</small>
 <div id="plot"><div class="row"><small id="cursor"></small><b class="mono" id="readMs"></b></div>
 <svg id="graph" role="slider" tabindex="0" aria-valuemin="1" aria-label="基础送牌时间"></svg></div>
+<small id="sortTip">添加分段后输入张号，整行自动排到对应位置。左侧手柄只移动时间。</small>
 <div class="pt" id="heads"><span>起始张号</span><span>送牌 ms</span><span>完全退牌</span><span>渐变</span></div>
 <div id="points"></div><p id="curveError" role="alert"></p>
 <button id="addPoint" class="btn-primary">＋ 添加分段</button>
-<small id="reverseNote"></small><small>渐变到下一段，未勾选则保持不变。首尾补偿另算。</small>
+<small id="reverseNote"></small><small>渐变到下一段，未勾选则保持不变。</small>
 </div>
-<div id="edges"><h2>首张增量</h2><div id="boost"></div><small id="edgeInfo"></small></div>
-<div id="lastEdge"><h2>末张增量</h2><div id="lastBoost"></div><small id="lastInfo"></small></div></div><button id="probe">试送一张</button></article>
+<label id="firstRow" class="row"><span>首牌增强模式</span><input type="checkbox" id="FIRST_FEED" class="switch-pill" role="switch" aria-label="首牌增强模式" aria-describedby="preInfo"></label>
+<small id="preInfo" style="display:block;margin-bottom:14px"></small>
+<label id="finalRow" class="row"><span>末尾加强送牌</span><input type="checkbox" id="FINAL_FEED" class="switch-pill" role="switch" aria-label="末尾加强送牌" aria-describedby="finalInfo"></label>
+<small id="finalInfo"></small></div><button id="probe">试送一张</button></article>
 <article class="surface-card spread"><div><h2>S1 转台</h2><p id="gearInfo" class="muted"></p><p class="muted" id="slowNote" hidden></p><div id="servo"></div></div><div class="pair"><button id="test">试停车角</button><button id="center">回停车位</button></div></article>
 <button class="save btn-primary">保存设置</button></section>
 <section id="device" hidden>
@@ -339,10 +351,12 @@ function bindLabels(labels){
 }
 // END shared locale
 bindLabels({
- '首张增量':'First card boost','末张增量':'Last card boost','送牌时间':'Feed time','基础送牌时间':'Base feed time',
+ '每轮末张退牌 +50%':'Round-end reverse +50%',
+ '首牌增强模式':'First card boost','末尾加强送牌':'Final card boost','送牌时间':'Feed time','基础送牌时间':'Base feed time',
  '起始张号':'Start card','送牌 ms':'Feed ms','完全退牌':'Full reverse','渐变':'Ramp','＋ 添加分段':'＋ Add segment',
  '双击曲线加点。拖动圆点，左右改张号，上下改时间。':'Double-tap to add. Drag horizontally for card or vertically for time.',
- '渐变到下一段，未勾选则保持不变。首尾补偿另算。':'Ramp to the next time or hold if unchecked. Boosts apply separately.',
+ '添加分段后输入张号，整行自动排到对应位置。左侧手柄只移动时间。':'Add a segment and enter its start card. Rows sort automatically. Handles move times only.',
+ '渐变到下一段，未勾选则保持不变。':'Ramp to the next time or hold if unchecked.',
  '页面':'Pages','发牌':'Deal','座位':'Seats','调校':'Tuning','设备':'Device',
  '等待连接':'Connecting','状态　/':'Status /','待机':'Idle','解锁':'Unlock','急停':'E-stop','停止':'Stop',
  '本局设置':'Deal settings','人数':'Players','每人张数':'Cards each','减少张数':'Fewer cards','增加张数':'More cards',
@@ -368,33 +382,28 @@ const fields=[
  ['BRAKE_MS','退牌前延迟 ms',60,500,1,'Delay before reverse'],
  ['BACK_SPEED','退牌速度 %',1,100,1,'Reverse speed'],['BACK_MS','退牌 ms',0,1000,1,'Reverse time'],
  ['LEAD_PCT','提前送牌比例 %',0,200,1,'Feed lead'],
- ['EDGE_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
- ['EDGE_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
- ['EDGE_LAST_FEED','送牌时间增量 %',0,100,1,'Extra feed time'],
- ['EDGE_LAST_BACK','退牌时间增量 %',0,100,1,'Extra reverse time'],
  ['PARK','停车角 °',5,175,.5,'Park angle'],['TURN_DPS','最高转速 °/s',10,360,1,'Max speed'],
  ['RETURN_DPS','顺序回程 °/s',10,360,1,'Return speed'],
  ['HOLD_MS','回程前停留 ms',0,1000,1,'Hold before return'],
- ['SEQ_OFFSET','1 号位回程偏移 °',-10,0,.5,'Seat 1 return offset'],
+ ['SEQ_OFFSET','1 号位回程偏移 °',-10,10,.5,'Seat 1 return offset'],
  ['RETURN_DELAY_MS','回程送牌延后 ms',0,500,1,'Return feed delay'],
  ['ACCEL_MS','加速时间 ms',0,3000,1,'Acceleration'],['DECEL_MS','减速时间 ms',0,3000,1,'Deceleration'],['SETTLE_MS','到位等待 ms',0,3000,1,'Settle time']]
 fields.forEach(([key,title,min,max,step=1],i)=>{
  if(key==='FEED_MS')return
  let limit=max,unit=title.split(' ').pop()
- const edge=key.startsWith('EDGE_')
- $(key.startsWith('EDGE_LAST_')?'lastBoost':edge?'boost':i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+(edge?91:limit)+'" step="'+step+'">')
+ $(i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+limit+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
- r.oninput=()=>{n.value=edge&&+r.value?+r.value+9:r.value;changed()}
+ r.oninput=()=>{n.value=r.value;changed()}
  n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
 })
+$('rBACK_MS').after($('roundRow'))
+$('FIRST_FEED').onchange=$('ROUND_BACK').onchange=$('FINAL_FEED').onchange=changed
 function labelFields(){
  for(const [key,title,,,,en] of fields){
   if(key==='FEED_MS')continue
   const unit=title.split(' ').pop(),name=t(title.slice(0,-unit.length),en+' ')
   $(key).previousElementSibling.firstChild.data=name
-  const prefix=key.startsWith('EDGE_LAST_')?t('末张','Last card '):key.startsWith('EDGE_')?t('首张','First card '):''
-  if(prefix)$(key).setAttribute('aria-label',prefix+name+unit)
-  $('r'+key).setAttribute('aria-label',prefix+name+unit)
+  $('r'+key).setAttribute('aria-label',name+unit)
  }
 }
 $('rHOLD_MS').insertAdjacentHTML('afterend','<p class="muted" id="holdInfo"></p>')
@@ -428,9 +437,9 @@ function offsetInfo(){
  $('holdInfo').textContent=t('顺序发牌末位停留，含最后归位。0 关闭。','Sequential only, including final parking. Set 0 to disable.')
  const offset=$('SEQ_OFFSET'),park=$('PARK'),target=park.valueAsNumber+offset.valueAsNumber
  const active=pattern()===0&&+$('RETURN_DPS').value>+$('TURN_DPS').value&&+$('n').value>1
- $('offsetInfo').textContent=!offset.validity.valid?t('范围 −10° 至 0° · 步进 0.5°','Range −10° to 0° · 0.5° steps'):
+ $('offsetInfo').textContent=!offset.validity.valid?t('范围 −10° 至 +10° · 步进 0.5°','Range −10° to +10° · 0.5° steps'):
   !active?t('未启用 · 仅顺序加速回程','Inactive · Fast sequential returns only'):
-  !park.validity.valid||target<0?errors.offset:
+  !park.validity.valid||target<0||target>180?errors.offset:
   t('S1 起发 ','S1 opening ')+(park.valueAsNumber+offset.valueAsNumber/2)+'°'+
   (+$('cards').value>1?' · '+t('加速回程 ','Fast return ')+target+'°':'')
 }
@@ -438,33 +447,108 @@ labelFields()
 function syncRange(k){
  let r=$('r'+k),n=$(k)
  if(k==='FEED_MS')return
- r.value=k.startsWith('EDGE_')?Math.max(0,+n.value-9):n.value
+ r.value=n.value
 }
 const graph=$('graph'),points=$('points')
-let card=1,rows=[],count=1,grip,press,tap
+let card=1,rows=[],count=1,grip,press,tap,sorting
+function moveTime(i,j){
+ const inputs=all('#points .ms'),times=inputs.map(u=>u.value)
+ if(i===j||!inputs[j])return
+ times.splice(j,0,...times.splice(i,1))
+ if(times.every((v,k)=>v===inputs[k].value))return
+ inputs.forEach((u,k)=>u.value=times[k])
+ card=rows[j][0];changed()
+}
+function bindSort(h){
+ h.onkeydown=e=>{
+  if(sorting||grip||!['ArrowUp','ArrowDown'].includes(e.key))return
+  e.preventDefault()
+  const i=all('.sort').indexOf(h)
+  const j=i+(e.key==='ArrowUp'?-1:1)
+  moveTime(i,j);all('.sort')[j]?.focus()
+ }
+ h.onpointerdown=e=>{
+  if(h.disabled||!e.isPrimary||e.button||sorting||grip)return
+  e.preventDefault()
+  h.setPointerCapture(e.pointerId)
+  const items=all('#points .ms'),step=h.parentNode.offsetHeight,i=all('.sort').indexOf(h)
+  let y=e.clientY,start=y+scrollY,j=i,frame
+  items[i].classList.add('lift')
+  function preview(){
+   const d=Math.max(-i*step,Math.min((items.length-1-i)*step,y+scrollY-start))
+   j=i+Math.round(d/step)
+   items.forEach((u,k)=>{
+    const offset=k===i?d:k>i&&k<=j?-step:k<i&&k>=j?step:0
+    u.style.transform='translateY('+offset+'px)'
+   })
+  }
+  function scroll(){
+   const dy=y<125&&j>0?-8:y>innerHeight-92&&j<items.length-1?8:0
+   if(dy){scrollBy(0,dy);preview()}
+   frame=requestAnimationFrame(scroll)
+  }
+  function end(a){
+   if(a&&a.pointerId!==e.pointerId)return
+   const drop=a?.type==='pointerup'&&!h.disabled
+   if(drop){y=a.clientY;preview()}
+   cancelAnimationFrame(frame)
+   items[i].classList.remove('lift')
+   items.forEach(u=>u.style.transform='')
+   sorting=h.onpointermove=h.onpointerup=h.onpointercancel=h.onlostpointercapture=null
+   if(drop)moveTime(i,j)
+  }
+  sorting=h.onpointerup=h.onpointercancel=h.onlostpointercapture=end
+  h.onpointermove=a=>{
+   if(a.pointerId!==e.pointerId)return
+   y=a.clientY;preview()
+   if(!frame)scroll()
+  }
+ }
+}
 function readRows(){
  return [...points.children].map(el=>{
   const [a,m,b,g]=el.querySelectorAll('input')
-  return [a.valueAsNumber,m.valueAsNumber,+b.checked+2*g.checked]
+  return [a.valueAsNumber,m.valueAsNumber,+b.checked+(el.nextSibling&&g.checked?2:0)]
  })
 }
+function orderRows(el){
+ const keys=readRows().map(r=>r[0])
+ if(keys.some(k=>!Number.isInteger(k)||k<1||k>486)||new Set(keys).size<keys.length)return
+ const sorted=[...points.children].sort((a,b)=>a.firstChild.value-b.firstChild.value)
+ if(sorted.every((u,i)=>u===points.children[i]))return
+ // Keep the active input attached so the keyboard and caret survive each digit.
+ let before=el
+ for(const u of sorted){
+  if(u===el)before=null
+  else points.insertBefore(u,before)
+ }
+ pointLabels()
+ el.scrollIntoView({block:'nearest'})
+}
 function makeRows(list){
+ sorting?.()
+ $('curve').classList.toggle('multi',list.length>1)
  grip=press=tap=null
  points.replaceChildren()
  list.forEach(([a,m,f],i)=>{
   const el=document.createElement('div')
   el.className='pt'
-  el.innerHTML='<input class="field mono" type="number" inputmode="numeric" min="1" max="486" required><input class="field mono" type="number" inputmode="numeric" min="20" required><label><input type="checkbox"></label><label><input type="checkbox"></label><button>−</button>'
+  el.innerHTML='<input class="field mono" type="number" inputmode="numeric" min="1" max="486" required><input class="field mono ms" type="number" inputmode="numeric" min="20" required><label><input type="checkbox"></label><label><input type="checkbox"></label><button class="sort"></button><button>−</button>'
   const [n,ms,b,g]=el.querySelectorAll('input'),del=el.lastChild
+  bindSort(del.previousSibling)
   n.value=a;ms.value=m
   if(!i){n.readOnly=true;ms.id='FEED_MS'}
   b.checked=!!(f&1);g.checked=i+1<list.length&&!!(f&2)
   b.disabled=del.disabled=!i;g.disabled=i+1===list.length
   b.onchange=g.onchange=()=>{card=+n.value;changed()}
-  n.oninput=ms.oninput=()=>card=+n.value
+  ms.oninput=()=>card=+n.value
+  n.oninput=()=>{card=+n.value;orderRows(el)}
+  n.onchange=()=>{points.lastChild.querySelectorAll('input')[3].checked=false}
+  n.onkeydown=e=>{if(e.key==='Enter'){ms.focus();ms.select()}}
   del.onclick=()=>{
-   const data=readRows()
+   const data=readRows(),i=[...points.children].indexOf(el)
    data.splice(i,1);card=data[i-1][0]
+   if(data.every(([k])=>k>=1&&k<=486))data.sort((a,b)=>a[0]-b[0])
    makeRows(data);changed()
   }
   points.append(el)
@@ -473,16 +557,15 @@ function makeRows(list){
 }
 function pointLabels(){
  all('#points .pt').forEach((el,i)=>el.querySelectorAll('input,button').forEach((u,j)=>{
-  u.setAttribute('aria-label',t('第 '+(i+1)+' 段 ','Segment '+(i+1)+' ')+(j===4?t('删除','Delete'):$('heads').children[j].textContent))
+  u.setAttribute('aria-label',t('第 '+(i+1)+' 段 ','Segment '+(i+1)+' ')+(j===4?t('上下移动送牌时间','Move feed time up or down'):j===5?t('删除','Delete'):$('heads').children[j].textContent))
  }))
 }
 makeRows([[1,'',0]])
 $('addPoint').onclick=()=>{
- const data=readRows(),[a,m]=data[data.length-1]
- card=a+1
- data.push([card,m,0])
- makeRows(data);changed()
- const input=points.lastChild.firstChild
+ let k=rows[rows.length-1][0]+1
+ if(k>count){k=2;while(rows.some(r=>r[0]===k))k++}
+ const input=insertPoint(k)?.firstChild
+ if(!input)return
  input.focus();input.select()
 }
 function insertPoint(k){
@@ -492,6 +575,7 @@ function insertPoint(k){
  while(i<rows.length&&rows[i][0]<k)i++
  rows.splice(i,0,[k,timing(k),rows[i-1][2]&2])
  card=k;makeRows(rows);changed()
+ return points.children[i]
 }
 function timing(k){
  let [a,m,f]=rows[0]
@@ -541,7 +625,7 @@ function drawCurve(){
  }
  function pick(e){card=at(e);drawCurve()}
  graph.onpointerdown=e=>{
-  if(!e.isPrimary||e.button||grip||$('curveError').textContent)return
+  if(!e.isPrimary||e.button||grip||sorting||$('curveError').textContent)return
   graph.setPointerCapture(e.pointerId)
   const {a,d,e:tx,f:ty}=graph.getScreenCTM()
   let best=e.pointerType==='mouse'?10:21,i=-1
@@ -595,39 +679,31 @@ graph.onkeydown=e=>{
  }
 }
 function leadInfo(){
- const keys=['EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK']
  rows=readRows()
  count=+$('n').value*+$('cards').value+ +$('extra').value
  const error=!count||!['cards','extra'].every(k=>$(k).validity.valid)?t('检查本局张数','Check deal size'):
-  rows.some(([a,m],i)=>!Number.isInteger(a)||a<1||a>486||(i&&a<=rows[i-1][0])||!Number.isSafeInteger(m)||m<20)?errors.curve:''
+  rows.some(([a,m])=>!Number.isInteger(a)||a<1||a>486||!Number.isSafeInteger(m)||m<20)?errors.curve:
+  new Set(rows.map(r=>r[0])).size<rows.length?t('起始张号重复，请换一个张号','Start card already used'):''
  $('curveError').textContent=error
  $('segments').textContent=rows.length===1?t('统一时间','Uniform'):t(rows.length+' 段',rows.length+' segments')
  const last=rows[rows.length-1][0],back=+$('BACK_MS').value
+ $('preInfo').textContent=$('FIRST_FEED').checked?
+  t('每局仅一次，先送 150 ms、退 100 ms、停 100 ms，再发第一张。独立于普通退牌设置。','Once per deal, feed 150 ms, reverse 100 ms, then wait 100 ms before card 1. Independent of normal reverse timing.'):
+  t('直接发第一张，不预送、不预退。','Start with card 1 directly.')
+ const round=$('ROUND_BACK').checked,roundMs=Math.round(back*1.5)
+ $('roundInfo').textContent=!$('BACK_MS').validity.valid?'—':!back?t('退牌已关闭','Reverse off'):
+  (round?roundMs+' ms · ':'')+t('完全退牌优先，末次送完不退','Full reverse takes priority. No reverse after the final feed.')
  $('curveTotal').textContent=t('共 '+count+' 张',count+' cards')+(last>count?t(' · 超出本局的起点保留',' · Later points retained'):'')
  $('reverseNote').textContent=back?t('完全退牌在该段前执行一次，共 ','Full reverse before segment: ')+2*back+' ms':t('退牌已关闭','Reverse off')
  if(!Number.isInteger(card)||card<1||card>count)card=1
  if(error){graph.replaceChildren();$('cursor').textContent=$('readMs').textContent='—'}
  else drawCurve()
  const end=error?0:timing(count)
- for(const k of keys)$('r'+k).setAttribute('aria-valuetext',$(k).value+'%')
- const single=count===1
- for(const lastCard of [false,true]){
-  const out=$(lastCard?'lastInfo':'edgeInfo')
-  const pair=lastCard?keys.slice(2):keys.slice(0,2)
-  if((single?keys:pair).some(k=>!$(k).validity.valid||(+$(k).value>0&&+$(k).value<10)))out.textContent=errors.edge
-  else if(error||!$('BACK_MS').validity.valid)out.textContent='—'
-  else{
-   const pct=i=>single?Math.max(+$(keys[i]).value,+$(keys[i+2]).value):+$(pair[i]).value
-   const feed=Math.round((lastCard?end:timing(1))*(100+pct(0))/100)
-   const full=!lastCard&&!single&&rows.some(([n,,f])=>n===2&&(f&1))
-   const reverse=full?2*back:Math.round(back*(100+pct(1))/100)
-   const note=single?t('单张局各取较大值','One card uses the higher value for each direction'):
-    lastCard?t('倒数第 8 张增量为零，逐张增至末张全额','From zero on the eighth-to-last card to full on the last'):t('首张全额，逐张递减至第 8 张为零','Full on card 1, fading to zero by card 8')
-   const overlap=lastCard&&count>=3&&count<14?t('。中间重叠时，送退各取较大增量。',' · Overlaps use the higher boost per direction.')
-    :''
-   out.textContent=t('送牌 ','Feed ')+feed+' ms · '+t('退牌 ','Reverse ')+reverse+' ms · '+note+overlap
-  }
- }
+ const rev=round?roundMs:back
+ $('finalInfo').textContent=error||!$('BACK_MS').validity.valid?'—':!$('FINAL_FEED').checked?
+  t('末张送一次，不退牌。开启后末张以双倍时长送 3 次。','The last card feeds once without reversing. Enable for 3 double-duration feeds.'):
+  t('仅第 '+count+' 张 · 每次送 '+end*2+' ms × 3','Card '+count+' only · Feed '+end*2+' ms × 3')+
+  (rev?t(' · 中间退 '+rev+' ms × 2，最后不退',' · Reverse '+rev+' ms × 2 between feeds only'):t(' · 退牌已关闭',' · Reverse off'))
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
  const lead=Math.floor(pct.valueAsNumber*(error?ms.valueAsNumber:Math.max(end,...rows.filter(r=>r[0]<=count).map(r=>r[1])))/100)
  $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>ms.valueAsNumber?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
@@ -750,7 +826,7 @@ $('even').onclick=()=>{showSeats(even());changed()}
 $('flip').onclick=()=>{showSeats([0,...angles().slice(1).reverse()]);changed()}
 document.addEventListener('input',e=>{if(e.target.type==='number'&&e.target.id!=='batchCount'&&!e.target.closest('#device'))changed()})
 let piles=null
-const phases=()=>({intermission:t('加发后等待','Extra card pause'),idle:t('待机','Idle'),ready:t('准备','Ready'),turn:t('转向','Turning'),feed:t('送牌','Feeding'),coast:t('制动','Braking'),reverse:t('退牌','Reversing'),align:t('转向当前座位','Aligning'),gap:t('间隔','Waiting'),park:t('回停车位','Parking'),paused:t('已暂停','Paused')})
+const phases=()=>({prefeed:t('首牌预送','Initial feed'),preback:t('首牌回退','Initial reverse'),pregap:t('预退后等待','Waiting to feed'),refeed:t('送牌间隔','Feed gap'),intermission:t('加发后等待','Extra card pause'),idle:t('待机','Idle'),ready:t('准备','Ready'),turn:t('转向','Turning'),feed:t('送牌','Feeding'),coast:t('制动','Braking'),reverse:t('退牌','Reversing'),align:t('转向当前座位','Aligning'),gap:t('间隔','Waiting'),park:t('回停车位','Parking'),paused:t('已暂停','Paused')})
 let diagData=null,diagAt='',lastPoll=null,failures=0,misses=0,pollTimer
 const pollLog=[]
 function duration(ms){
@@ -790,21 +866,24 @@ function render(){
  $('arm').textContent=s.live?t('锁定','Lock'):t('解锁','Unlock')
  $('arm').disabled=!edit||!!s.trial||(!s.live&&!s.locked)||dirty
  $('stop').disabled=!!s.stopping||!!s.updating||(!s.live&&idle&&!s.trial&&online)
- all('input[type=number]:not(#ecoMin,#sleepMin),#even,#flip,#n,#patterns,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
+ all('input[type=number]:not(#ecoMin,#sleepMin),#even,#flip,#n,#patterns,#ROUND_BACK,#FIRST_FEED,#FINAL_FEED,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
  slowTable()
  offsetInfo()
  all('#points .pt').forEach((el,i)=>{
   const [b,g]=el.querySelectorAll('input[type=checkbox]')
   b.disabled=el.lastChild.disabled=!edit||i===0
+  el.lastChild.previousSibling.disabled=!edit||!!$('curveError').textContent
   g.disabled=!edit||!el.nextElementSibling
  })
- $('addPoint').disabled=!edit||!rows.length||rows.length>=32||!!$('curveError').textContent||rows[rows.length-1][0]>=count
+ if(!edit||$('curveError').textContent)sorting?.()
+ $('addPoint').disabled=!edit||!rows.length||rows.length>=32||!!$('curveError').textContent||rows.filter(r=>r[0]<=count).length>=count
  $('start').disabled=!ready||!s.live||!!s.trial||s.probe!=null||s.pending||s.phase==='park'||(idle&&dirty)
  let running=s.state==='running'
  let key=running?'pause':idle?'start':'resume'
  if($('start').dataset.key!==key){
   $('start').dataset.key=key
-  $('start').innerHTML=running?'<svg class="lucide lucide-pause" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect x="14" y="4" width="4" height="16" rx="1" /> <rect x="6" y="4" width="4" height="16" rx="1" /> </svg> '+t('暂停','Pause'):idle?'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> '+t('开始发牌','Deal'):'<svg class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg> '+t('继续','Resume')
+  const icon=running?'<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>':'<path d="M6 3L20 12 6 21Z"/>'
+  $('start').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg> '+(running?t('暂停','Pause'):idle?t('开始发牌','Deal'):t('继续','Resume'))
  }
  $('one').disabled=$('batch').disabled=!live||dirty
  $('seatPick').disabled=$('batchCount').disabled=!edit
@@ -833,6 +912,7 @@ function render(){
  }else if(!s.single&&!idle&&!s.trial&&s.probe==null&&s.done<Number($('extra').value)){
   $('now').textContent=t('首位加发 · ','Seat 1 extras · ')+s.done+' / '+$('extra').value+t(' 张',' cards')
  }
+ if(s.final_pass)$('now').textContent=t('末尾加强送牌','Final card boost')+' · '+s.final_pass+' / 3'
  const counts=(!fresh&&!s.trial&&s.tallies)||[]
  const row=$('tallies'), stamp=String(!!s.shuffle)+counts.join(',')
  if(row.dataset.stamp!==stamp){
@@ -853,11 +933,12 @@ function render(){
  $('keyStatus').textContent=!online?t('离线','Offline'):!s.button_enabled?t('已关闭','Off'):s.button==null?t('检测中','Checking'):(s.button?t('按下','Pressed'):t('松开','Released'))+t(' · 累计 ',' · Presses ')+s.presses+t(' 次','')+(s.locked?t(' · 长按 2 秒解锁',' · Hold 2s to unlock'):'')
  if(s.standby&&online)$('connection').textContent=t('节能待机','Standby')+(s.live?t(' · 已解锁',' · Unlocked'):t(' · 已锁定',' · Locked'))
  if(misses===1&&!halt)$('connection').textContent=t('正在重连','Reconnecting')
- $('safe').textContent=s.live?t('请先锁定设备再更改网络或升级。','Lock the device before changing Wi-Fi or updating firmware.'):dirty?t('请先保存设置。','Save your changes first.'):t('升级期间请保持供电。','Keep the power on during the update.')
- $('wifi').disabled=$('ota').disabled=!edit||s.live||dirty
- $('drop').disabled=!online||s.live||!idle||!!s.trial||!!s.updating
+ $('safe').textContent=s.live?t('升级固件前请锁定设备。','Lock the device before updating firmware.'):dirty?t('请先保存设置。','Save your changes first.'):t('升级期间请保持供电。','Keep the power on during the update.')
+ $('ota').disabled=!edit||s.live||dirty
+ $('wifi').disabled=!edit||!!s.trial||dirty
+ $('drop').disabled=!online||!idle||!!s.trial||!!s.updating
  if($('drop').disabled)closeWifi()
- $('ssid').placeholder=s.live?t('锁定设备后可扫描','Lock to scan'):t('选择或输入 SSID','Choose or enter an SSID')
+ $('ssid').placeholder=t('选择或输入 SSID','Choose or enter an SSID')
 }
 let networkState
 function refreshLanguage(){
@@ -882,7 +963,10 @@ function receive(r){
   presets=r.presets
   document.querySelector('#patterns input[value="'+(r.cfg.DEAL_MODE||0)+'"]').checked=true
   if(fields.some(([key])=>!(key in r.cfg)))throw Error('reload')
-  if(!Array.isArray(r.cfg.CURVE))throw Error('reload')
+  if(!Array.isArray(r.cfg.CURVE)||![0,1].includes(r.cfg.ROUND_BACK)||![0,1].includes(r.cfg.FIRST_FEED)||![0,1].includes(r.cfg.FINAL_FEED))throw Error('reload')
+  $('ROUND_BACK').checked=!!r.cfg.ROUND_BACK
+  $('FIRST_FEED').checked=!!r.cfg.FIRST_FEED
+  $('FINAL_FEED').checked=!!r.cfg.FINAL_FEED
   card=1
   makeRows(r.cfg.CURVE.length?r.cfg.CURVE:[[1,r.cfg.FEED_MS,0]])
   for(const k of scaled)delete $(k).dataset.base
@@ -911,14 +995,14 @@ function showNetwork(r){
   $('build').textContent=$('version').textContent.split(" ").pop()
 }
 const errors={
- get curve(){return t('张号按 1 至 486 递增，送牌时间至少 20 ms，均填整数','Use increasing cards 1–486 and whole times of at least 20 ms')},
+ get curve(){return t('张号 1 至 486，送牌时间至少 20 ms，均填整数','Use cards 1–486 and whole times of at least 20 ms')},
  get power(){return t('休眠时间须晚于节能待机','Sleep must start after standby.')},
  get cycle(){return t('请确认重新上电唤醒','Confirm power-cycle wake.')},
  get hold(){return t('回程前停留须为 0 至 1000 毫秒的整数','Enter a whole number from 0 to 1000 ms.')},
  get return_delay(){return t('回程送牌延后须为 0 至 500 毫秒的整数','Enter a whole number from 0 to 500 ms for the return feed delay.')},
- get offset(){return t('回程目标须在 0° 以上（含 0°），且不能越过或重合其他座位','Return target must be at least 0° and cannot cross or overlap another seat.')},
+ get offset(){return t('回程目标须在 0° 至 180° 之间，且不能越过或重合其他座位','Return target must be within 0° to 180° and cannot cross or overlap another seat.')},
  get brake(){return t('退牌前延迟须为 60 至 500 毫秒的整数','Enter a whole number from 60 to 500 ms for the delay before reverse')},
- get edge(){return t('0% 关闭，或输入 10 至 100 的整数','Use 0 to disable or enter a whole number from 10 to 100')},
+
  get anchor(){return t('1 号位须与停车角一致，请刷新','Seat 1 must match the park angle. Refresh the page.')},
  get travel(){return t('该停车角会使其他人数的座位超出行程','This park angle puts a saved seat outside servo range.')},
  get order(){return t('座位顺序错误','Check the seat order.')},
@@ -941,11 +1025,11 @@ const errors={
  get piles(){return t('洗牌需要向前转 90°，请将停车角设在 5° 至 130°','Shuffle needs a 90° turn. Set the park angle to 5°–130°.')},
  get full(){return t('已保存 10 个网络，请先忘记一个网络','Ten networks saved. Forget one first.')}
 }
-function askNetwork(mode,ssid,current=false){
+function askNetwork(mode,ssid){
  const box=$('forgetBox'),{serial,rev,live}=s,forget=mode==='forget'
- const ending=s.state!=='idle'||!!s.trial||s.probe!=null
+ if(s.state!=='idle'||s.trial||s.probe!=null)return say(errors.busy)
  $('forgetName').textContent=(forget?t('忘记','Forget'):t('连接','Connect to'))+t('“',' “')+ssid+t('”？','”?')
- $('forgetInfo').textContent=(ending?t('将结束本局或测试，已开始送出的牌会先发完。','The deal or test will end after any card in progress. '):'')+(dirty?t('未保存的设置将丢失。','Unsaved changes will be lost. '):'')+(current||!forget?t('当前连接将断开。','You will be disconnected. '):'')+t('设备将','The device will ')+(live?t('锁定并','lock and '):'')+t('重启。没有可用网络时会开启设备热点。','restart. Its hotspot will start if no network is available.')
+ $('forgetInfo').textContent=(dirty?t('未保存的设置将丢失。','Unsaved changes will be lost. '):'')+t('设备将重启，当前连接会断开。没有可用网络时会开启设备热点。','The device will restart and disconnect. Its hotspot will start if no network is available.')
  $('confirmForget').textContent=forget?t('忘记并重启','Forget & restart'):t('重启并连接','Restart & connect')
  $('confirmForget').classList.toggle('forget',forget)
  $('cancelForget').onclick=()=>box.close()
@@ -954,7 +1038,7 @@ function askNetwork(mode,ssid,current=false){
   if(!online)return say(t('设备离线，请检查连接','Device offline. Check the connection.'))
   if(busy||halt||s.updating)return say(errors.busy)
   if(serial!==s.serial||rev!==s.rev||live!==s.live)return say(errors.stale)
-  act('wifi',{mode,ssid,relock:!!live})
+  act('wifi',{mode,ssid})
  }
  box.showModal()
 }
@@ -974,7 +1058,7 @@ function showKnown(net){
   }
   const del=document.createElement('button')
   del.className='forget';del.textContent=t('忘记','Forget')
-  del.onclick=()=>askNetwork('forget',ssid,current)
+  del.onclick=()=>askNetwork('forget',ssid)
   row.append(del);return row
  }))
 }
@@ -1070,7 +1154,7 @@ function listWifi(networks){
   btn.append(label,signal)
   btn.disabled=!secure
   btn.onclick=()=>{
-   if(busy||s.live||!online)return
+   if(busy||drop.disabled||!online)return
    if($('ssid').value!==name)$('pwd').value=''
    $('ssid').value=name
    closeWifi()
@@ -1123,19 +1207,6 @@ async function act(op,data){
  if(op!=='scan')closeWifi()
  try{
   if(op==='ota'){$('upload').hidden=false;say(t('正在上传并校验文件','Uploading and verifying file'))}
-  if(op==='wifi'&&data.relock&&(s.state!=='idle'||s.trial||s.probe!=null)){
-   let result=await post('stop')
-   if(stamp!==generation)return
-   receive(result)
-   while(s.stopping){
-    await new Promise(resolve=>setTimeout(resolve,150))
-    if(stamp!==generation)return
-    result=await post('status')
-    if(stamp!==generation)return
-    receive(result)
-   }
-   if(s.state!=='idle'||s.trial||s.probe!=null)throw Error('busy')
-  }
   let r=await post(op,data)
   if(stamp!==generation)return
   if(op==='scan'){listWifi(r.networks);return}
@@ -1178,7 +1249,7 @@ function config(kind){
  for(const [key,label] of selected){
   if((key==='HOLD_MS'||key==='SEQ_OFFSET'||key==='RETURN_DELAY_MS')&&kind!=='save')continue
   const input=$(key)
-  if(key.startsWith('EDGE_')&&+input.value>0&&+input.value<10)return say(errors.edge)
+
   if(!input.checkValidity()||(key==='SPEED'&&!+input.value))return say(t('请检查'+label+'的取值','Check '+(key==='FEED_MS'?'feed time':$('r'+key).getAttribute('aria-label'))+'.'))
   cfg[key]=input.dataset.base==null?input.valueAsNumber:+input.dataset.base
   if(input.dataset.base!=null&&(!Number.isInteger(cfg[key])||input.dataset.base===''||cfg[key]<+input.min||cfg[key]>+input.max))return say(t('请切回 1–4 人检查转台参数','Check S1 settings with 1–4 players.'))
@@ -1188,6 +1259,9 @@ function config(kind){
   leadInfo()
   if($('curveError').textContent)return say($('curveError').textContent)
   cfg.CURVE=rows.length>1?rows:[]
+  cfg.ROUND_BACK=+$('ROUND_BACK').checked
+  cfg.FIRST_FEED=+$('FIRST_FEED').checked
+  cfg.FINAL_FEED=+$('FINAL_FEED').checked
   const a=angles()
   if(!$('cards').checkValidity())return say(t('每人张数须为 1 至 54','Enter 1 to 54 cards per player.'))
   if(all('#places input').some(x=>!x.checkValidity())||a[0]!==0||a.slice(1).includes(0)||new Set(a).size!==a.length||a.some((v,i)=>i>=2&&(v-a[i-1])*(a[2]-a[1])<=0))return say(t('2 号起请输入 1 至 359° 的整数，依次增大或减小','From seat 2 onward, use whole degrees from 1 to 359 in ascending or descending order.'))
@@ -1202,7 +1276,7 @@ function config(kind){
   cfg.SEATS=a;cfg.CARDS_EACH=+$('cards').value;cfg.DEAL_MODE=pattern()
   if(cfg.DEAL_MODE===0&&+$('RETURN_DPS').value>+$('TURN_DPS').value){
    const target=cfg.PARK+cfg.SEQ_OFFSET
-   if(target<0||a.some(v=>target<=v&&v<cfg.PARK))return say(errors.offset)
+   if(target<0||target>180||a.slice(1).some(v=>(v-target)*(v-cfg.PARK)<=0))return say(errors.offset)
   }
  }
  return cfg

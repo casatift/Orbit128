@@ -93,7 +93,7 @@ class Control:
 
     def checkpoint(self):
         d = self.dealer
-        if not self.live or self.updating or d.phase in ('feed','coast','reverse'):
+        if not self.live or self.updating or d.phase in ('feed','coast','reverse','prefeed','preback'):
             return
         if not d.moving or d.count != self.record_count:
             self.record_count = d.count
@@ -120,6 +120,8 @@ class Control:
         result['power'] = self.power
         result['standby'] = self.quiet
         result['shuffle'] = self.shuffling
+        if d.final_pass:
+            result['final_pass'] = d.final_pass
         if d.break_ms:
             result['break_ms'] = max(0,d.delay-self.diff(now,d.since)) if d.phase=='intermission' else d.break_ms
         result['stopping'] = d.stop_pending
@@ -167,7 +169,7 @@ class Control:
     def stop(self, now, immediate=False):
         self.click = None
         d = self.dealer
-        if not immediate and d.state == 'running' and d.phase in ('feed','coast','reverse','align'):
+        if not immediate and d.state == 'running' and d.phase in ('feed','coast','reverse','align','refeed'):
             d.stop_pending = True
             d.event('short', now)
             if d.phase != 'feed' and not d.aiming:
@@ -190,13 +192,13 @@ class Control:
             # The two-seat sequential plan repeats until the original total is reached.
             config = values(c)
             config.update(SEATS=angles, CARDS_EACH=1, EXTRA_FIRST=0,
-                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0, HOLD_MS=0)
+                          DEAL_MODE=0, RETURN_DPS=c.TURN_DPS, SEQ_OFFSET=0, HOLD_MS=0, ROUND_BACK=0, FINAL_FEED=0)
             c = Profile(config, len(c.SEATS), shuffle=True)
         self.active(now, motion=True)
         self.single = d.fixed_test = False
         self.shuffling = shuffle
         d.cfg, d.target = c, self.saved.total()
-        d.event('short', now)
+        d.event('short', now, deal=not shuffle)
 
     def act(self, msg, now):
         client, op = msg['id'], msg['op']
@@ -293,8 +295,8 @@ class Control:
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
-                             'EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK',
-                             'BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS',
+                             'FIRST_FEED','FINAL_FEED',
+                             'BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS','ROUND_BACK',
                              'CURVE')
                    for k in msg['cfg']):
                 raise ValueError('settings')
@@ -318,9 +320,8 @@ class Control:
                 if op == 'batch' and (type(target) is not int or not 2 <= target <= 162):
                     raise ValueError('count')
                 config = values(c)
-                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0, SEQ_OFFSET=0)
-                if op == 'one':
-                    config.update(EDGE_FEED=0,EDGE_BACK=0,EDGE_LAST_FEED=0,EDGE_LAST_BACK=0)
+                config.update(SEATS=[c.SEATS[i]], CARDS_EACH=1, EXTRA_FIRST=0, SEQ_OFFSET=0,
+                              ROUND_BACK=0, FINAL_FEED=0)
                 c = Profile(config, len(c.SEATS))
                 self.active(now, motion=True)
                 self.single_seat = i

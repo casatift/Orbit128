@@ -2,6 +2,7 @@ import os
 from deal_button import command
 
 CARD_GAP_MS = 50
+PRIME_MS = (150, 100, 100)
 MAX_PLAYERS = 6
 DEFAULT_BRAKE_MS = 60
 FIRST_WAIT_MS = 3000
@@ -67,15 +68,18 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
 
 
 def validate(c):
+    if type(c.ROUND_BACK) is not int or c.ROUND_BACK not in (0,1):
+        raise ValueError('settings')
     if type(c.HOLD_MS) is not int or not 0 <= c.HOLD_MS <= 1000:
         raise ValueError('hold')
     if type(c.RETURN_DELAY_MS) is not int or not 0 <= c.RETURN_DELAY_MS <= 500:
         raise ValueError('return_delay')
     if type(c.BRAKE_MS) is not int or not 60 <= c.BRAKE_MS <= 500:
         raise ValueError('brake')
-    for pct in (c.EDGE_FEED,c.EDGE_BACK,c.EDGE_LAST_FEED,c.EDGE_LAST_BACK):
-        if type(pct) is not int or (pct != 0 and not 10 <= pct <= 100):
-            raise ValueError('edge')
+    if type(c.FIRST_FEED) is not int or c.FIRST_FEED not in (0,1):
+        raise ValueError('settings')
+    if type(c.FINAL_FEED) is not int or c.FINAL_FEED not in (0,1):
+        raise ValueError('settings')
     if type(c.EXTRA_FIRST) is not int or not 0 <= c.EXTRA_FIRST <= 54:
         raise ValueError('extra')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
@@ -83,7 +87,7 @@ def validate(c):
     if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
         raise ValueError('mode')
     delta = c.SEQ_OFFSET
-    if type(delta) not in (int, float) or not -10 <= delta <= 0 or int(delta*2) != delta*2:
+    if type(delta) not in (int, float) or not -10 <= delta <= 10 or int(delta*2) != delta*2:
         raise ValueError('offset')
     if not (1 <= len(c.SEATS) <= MAX_PLAYERS and 1 <= c.CARDS_EACH <= 54
             and isinstance(c.CARDS_EACH, int) and len(set(c.SEATS)) == len(c.SEATS)
@@ -92,7 +96,8 @@ def validate(c):
         raise ValueError('seats / count')
     if c.DEAL_MODE == SEQUENTIAL and c.return_dps > c.turn_dps and delta:
         target = c.SEATS[0] + delta
-        if target < 0 or any(target <= v < c.SEATS[0] for v in c.SEATS[1:]):
+        lo, hi = sorted((target, c.SEATS[0]))
+        if lo < 0 or hi > 180 or any(lo <= v <= hi for v in c.SEATS[1:]):
             raise ValueError('offset')
     offsets = [(v-c.SEATS[0]) % 180 for v in c.SEATS[1:]]
     if offsets != sorted(offsets) and offsets != sorted(offsets, reverse=True):
@@ -122,6 +127,9 @@ class Dealer:
         self.probe = None
         self.fixed_test = False
         self.feed_elapsed = 0
+        self.final_pass = 0
+        self.deal = False
+        self.prime = None
         self.hold = 0
         self.position = cfg.PARK
         self.home_steps = None
@@ -265,7 +273,7 @@ class Dealer:
         if opening:
             angle += c.SEQ_OFFSET / 2
         self.move(angle, now, self.wraps(index), next_card)
-        if opening:
+        if opening or self.prime or (c.FINAL_FEED and index == self.target - 1):
             self.lead_ms = 0
 
     def probe_once(self, cfg, now):
@@ -278,7 +286,7 @@ class Dealer:
     def wait(self, phase, now, duration):
         self.phase, self.since, self.delay = phase, now, duration
 
-    def event(self, event, now):
+    def event(self, event, now, deal=False):
         action = command(event, self.state, True)
         if action == 'stop':
             self.home_steps = None
@@ -286,6 +294,9 @@ class Dealer:
             self.tallies = None
             self.io.brake()
             self.fixed_test = False
+            self.final_pass = 0
+            self.prime = None
+            self.deal = False
             self.hold = 0
             self.moving = self.pause_pending = False
             self.aiming = False
@@ -294,6 +305,8 @@ class Dealer:
             self.state = self.phase = 'idle'
         elif action in ('start', 'resume'):
             if action == 'start':
+                self.deal = deal
+                self.prime = ('prefeed', PRIME_MS[0]) if deal and self.cfg.FIRST_FEED else None
                 self.break_ms = 0
                 self.count = 0
                 self.order = seat_order(self.cfg.SEATS, self.cfg.CARDS_EACH, self.cfg.DEAL_MODE)
@@ -312,7 +325,10 @@ class Dealer:
             else:
                 self.wait('ready', now, 0)
         elif action == 'pause':
-            if self.phase in ('ready', 'turn', 'intermission'):
+            if self.phase in ('ready', 'turn', 'intermission', 'prefeed', 'preback', 'pregap'):
+                if self.phase in ('prefeed','preback','pregap'):
+                    self.io.brake()
+                    self.prime = (self.phase, max(0, self.delay-self.diff(now,self.since)))
                 if self.phase == 'intermission':
                     self.break_ms = max(0, self.delay-self.diff(now,self.since))
                 self.moving = False
@@ -323,32 +339,37 @@ class Dealer:
                 if self.phase != 'feed' and not self.aiming and self.count + 1 < self.target:
                     self.moving = False
 
+    def prime_step(self, phase, now, ms):
+        c = self.cfg
+        if ms and phase == 'prefeed':
+            self.io.drive(1, c.SPEED)
+        elif ms and phase == 'preback':
+            self.io.drive(1, -c.BACK_SPEED if c.SPEED > 0 else c.BACK_SPEED)
+        self.wait(phase, now, ms)
+
     def feed(self, now):
         c = self.cfg
         forward, self.reverse_ms = self.base_feed(self.count), c.BACK_MS
-        # Extend this reverse only when the next card starts a marked segment.
+        # One round gives each player one card. Extras precede the first round.
+        # Shuffle and single-seat tests disable ROUND_BACK in their temporary profiles.
+        if self.probe is None and c.ROUND_BACK:
+            dealt = self.count + 1 - c.EXTRA_FIRST
+            if dealt > 0 and dealt % len(c.SEATS) == 0:
+                self.reverse_ms = (3 * c.BACK_MS + 1) // 2
+        # A full reverse before a marked segment overrides the round boost.
         if self.probe is None and c.BACK_MS and self.count+1 < self.target:
             for start, _, flags in c.CURVE:
                 if start == self.count+2 and flags & 1:
                     self.reverse_ms = 2 * c.BACK_MS
                     break
-        # Count the whole job, including extras. Each ramp spans seven intervals.
-        left = self.target - 1 - self.count
-        opening = max(0, 7 - self.count)
-        closing = max(0, 7 - left)
-        if self.probe is None and (opening or closing):
-            # Keep endpoints independent. In overlaps use the larger boost per
-            # direction, including a one-card deal. Round only once.
-            if self.target > 1:
-                if not self.count:
-                    closing = 0
-                elif not left:
-                    opening = 0
-            feed = max(c.EDGE_FEED * opening, c.EDGE_LAST_FEED * closing)
-            back = max(c.EDGE_BACK * opening, c.EDGE_LAST_BACK * closing)
-            forward += (forward * feed + 350) // 700
-            back_extra = (c.BACK_MS * back + 350) // 700
-            self.reverse_ms = max(self.reverse_ms, c.BACK_MS + back_extra)
+        # All three strokes belong to one card at a stationary seat.
+        if self.probe is None and c.FINAL_FEED and self.count + 1 == self.target:
+            self.final_pass += 1
+            forward *= 2
+            if self.final_pass == 3:
+                self.reverse_ms = 0
+        elif self.deal and self.probe is None and self.count + 1 == self.target:
+            self.reverse_ms = 0
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)
         self.wait('feed', now, forward)
@@ -378,6 +399,18 @@ class Dealer:
                     self.home_steps = None
                     self.moving = False
                     self.since = now
+            return
+        if p in ('prefeed','preback'):
+            if self.diff(now,self.since) >= self.delay:
+                io.brake()
+                if p == 'prefeed':
+                    self.prime_step('preback', now, PRIME_MS[1])
+                else:
+                    self.wait('pregap', now, PRIME_MS[2])
+            return
+        if p in ('pregap','refeed'):
+            if self.diff(now,self.since) >= self.delay:
+                self.feed(now)
             return
         if p == 'intermission':
             if self.diff(now,self.since) >= self.delay:
@@ -415,9 +448,11 @@ class Dealer:
                 self.advance(now)
             if self.feed_elapsed >= self.delay:
                 io.brake()
+                if self.final_pass == 3:
+                    self.final_pass = 0
                 # Above 100% the current seat may still be ahead of S1.
                 self.aiming = self.moving
-                if not self.aiming:
+                if not self.aiming and not self.final_pass:
                     self.next_position(now)
                 if self.reverse_ms:
                     self.wait('coast', now, c.BRAKE_MS)
@@ -443,11 +478,20 @@ class Dealer:
                         self.return_ready = now
                     if self.diff(now, self.return_ready) < self.return_delay:
                         return
-                self.feed(now)
+                if self.prime:
+                    phase, ms = self.prime
+                    self.prime = None
+                    self.prime_step(phase, now, ms)
+                else:
+                    self.feed(now)
         elif p == 'park':
             self.state = self.phase = 'idle'
 
     def finish(self, now, motor_done=None):
+        if self.final_pass:
+            # M2 is braked. Respect the usual gap even with reverse disabled.
+            self.wait('refeed', now, CARD_GAP_MS)
+            return
         if self.aiming:
             self.wait('align', now, 0)
             return

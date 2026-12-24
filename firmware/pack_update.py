@@ -11,8 +11,8 @@ def payload(name):
     data = (ROOT/name).read_bytes()
     # Same size reduction as build.mjs. Keep the firmware below the existing OTA limit.
     if name.endswith('.py'):
-        # Two spaces per indentation level. The OTA tests compare parsed programs.
-        return b''.join(line[(len(line)-len(line.lstrip(b' ')))//2:]
+        # One space per indentation level. The OTA tests compare parsed programs.
+        return b''.join(line[(len(line)-len(line.lstrip(b' ')))*3//4:]
                         for line in data.splitlines(True) if line.strip() and not line.lstrip().startswith(b'#'))
     return data
 

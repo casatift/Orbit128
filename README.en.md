@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.64 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.64.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.73 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.73.dealer) · [Controls and tuning](firmware/README.en.md)
 
 Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–6 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
@@ -12,14 +12,52 @@ Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to dea
 
 Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller with six silicone rings, an open deck, a revised arched gate and an upright PC003 battery. The STEP files, illustrated assembly guide and BOM are in the model package.
 
-## Version 2.1.64
+## Version 2.1.73
 
-- Feed and reverse boosts now increase gradually over the final eight cards, starting at zero and reaching the selected percentages on the last card. The delay before reverse stays fixed.
+Seat 1 return offset now accepts −10° to +10°. First card boost replaces the initial reverse. Enabled by default, it feeds for 150 ms, reverses for 100 ms and pauses for 100 ms before card 1. Disable it to start directly.
+
+Upgrading from 2.1.64 or earlier? Check your [feed segments](firmware/README.en.md) before dealing. The old opening and closing percentage boosts no longer apply. Your saved segment times are unchanged.
 
 **Before the first deal** · Power-up stays locked. Verify the S1 drive before unlocking. Counted jobs continue offline. Keep the power switch accessible.
 
 <details>
 <summary>Previous releases and migration notes</summary>
+
+## Version 2.1.72 (archive)
+
+Add a feed segment anywhere by entering an unused start card. Rows sort automatically, even if the final card already has a segment.
+
+## Version 2.1.71 (archive)
+
+Drag a handle in the feed time table to reorder times. Start cards, full reverse and ramp settings stay in their original rows. Select Save to apply.
+
+## Version 2.1.70 (archive)
+
+The installer and control page now use the four-point star from the Orbit logo. Motor control, saved settings and dealing timing are unchanged.
+
+## Version 2.1.69 (archive)
+
+- The initial reverse now lasts 200 ms, followed by a 50 ms pause. Other reverses keep their existing durations. Setting reverse time to zero also disables initial reverse.
+
+## Version 2.1.68 (archive)
+
+- Before the first card, reverse once and wait 50 ms. The final forward stroke skips reverse. With Final card boost enabled, the two intermediate reverses are retained.
+
+## Version 2.1.67 (archive)
+
+- Manage Wi-Fi while idle without locking first. Joining the device hotspot can open the controls automatically. Tap the network sign-in prompt or visit [192.168.4.1](http://192.168.4.1/) if needed.
+
+## Version 2.1.66 (archive)
+
+- Use feed segments in place of the four opening and closing boosts. Enable **Final card boost** for three double-duration feeds with two reverses on the last card. Load exactly the requested number of cards.
+
+## Version 2.1.65 (archive)
+
+- The optional **Round-end reverse +50%** switch extends reverse after each complete round, including the final round. The longest applicable reverse time wins.
+
+## Version 2.1.64 (archive)
+
+- Feed and reverse boosts now increase gradually over the final eight cards, starting at zero and reaching the selected percentages on the last card. The delay before reverse stays fixed.
 
 ## Version 2.1.63 (archive)
 
@@ -73,7 +111,7 @@ The installer and the controller use the first Chinese or English entry in your 
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.64** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.73** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
 4. Join **Orbit Lite** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. Power-up stays locked. Check the drive type first. S1 parks on unlock. Check the direction before loading cards.
@@ -94,6 +132,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020164` in `firmware/build.txt` means 2.1.64. The installer also offers archived packages 2.1.63, 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020173` in `firmware/build.txt` means 2.1.73. The installer also offers archived packages 2.1.72, 2.1.71, 2.1.70, 2.1.69, 2.1.68, 2.1.67, 2.1.66, 2.1.65, 2.1.64, 2.1.63, 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
 - Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

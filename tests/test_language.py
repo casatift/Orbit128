@@ -7,8 +7,8 @@ root = Path(__file__).resolve().parents[1]
 build=int((root/'firmware/build.txt').read_text())
 version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
-           EDGE_FEED=0, EDGE_BACK=0, EDGE_LAST_FEED=0, EDGE_LAST_BACK=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
-           CURVE=[], HOLD_MS=150,
+           FIRST_FEED=1, FINAL_FEED=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
+           CURVE=[], HOLD_MS=150, ROUND_BACK=0,
            PARK=15, TURN_DPS=90, RETURN_DPS=150, ACCEL_MS=200, DECEL_MS=200,
            SETTLE_MS=100, SEATS=[15,60,105,150], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
 
@@ -24,12 +24,21 @@ def check(browser, site, languages, expected, width):
     issues=[]
     page.on('pageerror',lambda e:issues.append(str(e)))
     page.add_init_script(f"Object.defineProperty(navigator,'languages',{{get:()=>{languages!r}}})")
+    requests=[]
     status=dict(power=[0,0],servo=180)
     def route(req):
         if req.request.method=='GET':
             req.fulfill(path=root/site/'index.html', content_type='text/html')
             return
         op=req.request.post_data_json['op']
+        if op=='scan':
+            req.fulfill(json={'networks':[['Test-Network',-45,True]]})
+            return
+        if op=='wifi':
+            assert status['live'] and 'relock' not in req.request.post_data_json
+            requests.append(req.request.post_data_json['mode'])
+            req.fulfill(json={'reboot':True})
+            return
         assert op in ('status','sync','power'),op
         if op=='power':
             args=req.request.post_data_json
@@ -99,26 +108,65 @@ def check(browser, site, languages, expected, width):
                 page.click('#savePower')
                 page.wait_for_function('s.power[1]===127')
             if tab=='tune':
-                keys=['EDGE_FEED','EDGE_BACK','EDGE_LAST_FEED','EDGE_LAST_BACK']
-                for k,value in zip(keys,[40,20,10,50]):
-                    page.fill('#'+k,str(value))
-                assert 'Feed 546 ms · Reverse 84 ms' in page.inner_text('#edgeInfo')
-                assert 'Feed 429 ms · Reverse 105 ms' in page.inner_text('#lastInfo')
-                assert 'eighth-to-last' in page.inner_text('#lastInfo')
+                switch=page.locator('#ROUND_BACK')
+                assert not switch.is_checked() and page.evaluate("config('save').ROUND_BACK")==0
+                switch.check()
+                assert page.evaluate("config('save').ROUND_BACK")==1
+                page.fill('#BACK_MS','95')
+                assert '143 ms' in page.inner_text('#roundInfo')
+                first=page.locator('#FIRST_FEED')
+                assert first.is_checked() and page.evaluate("config('save').FIRST_FEED")==1
+                assert 'feed 150 ms, reverse 100 ms, then wait 100 ms' in page.inner_text('#preInfo')
+                first.uncheck()
+                assert page.evaluate("config('save').FIRST_FEED")==0
+                assert page.locator('[id^=EDGE_]').count()==0
+                final=page.locator('#FINAL_FEED')
+                assert not final.is_checked() and page.evaluate("config('save').FINAL_FEED")==0
+                final.check()
+                assert page.evaluate("config('save').FINAL_FEED")==1
+                assert 'Feed 780 ms × 3 · Reverse 143 ms × 2' in page.inner_text('#finalInfo')
+                page.fill('#BACK_MS','0')
+                assert 'Reverse off' in page.inner_text('#finalInfo')
+                assert 'card 1 directly' in page.inner_text('#preInfo')
+                first.check()
+                page.fill('#BACK_MS','70')
+                switch.uncheck()
+                assert 'Reverse 70 ms × 2' in page.inner_text('#finalInfo')
                 lang.select_option('zh')
-                assert '倒数第 8 张' in page.inner_text('#lastInfo')
+                assert '首牌增强模式' in page.inner_text('#firstRow')
+                assert '末尾加强送牌' in page.inner_text('#finalRow')
+                assert '送 780 ms × 3' in page.inner_text('#finalInfo') and '最后不退' in page.inner_text('#finalInfo')
                 lang.select_option('en')
-                saved=page.evaluate("config('save')")
-                assert [saved[k] for k in keys]==[40,20,10,50]
-                assert len({page.get_attribute('#'+k,'aria-label') for k in keys})==4
-                page.fill('#EDGE_LAST_BACK','5')
-                assert '10 to 100' in page.inner_text('#lastInfo')
-                page.fill('#EDGE_LAST_BACK','50')
+                page.fill('#SEQ_OFFSET','10')
+                assert 'S1 opening 20° · Fast return 25°' in page.inner_text('#offsetInfo')
+                assert page.evaluate("config('save').SEQ_OFFSET")==10
+                assert page.input_value('#rSEQ_OFFSET')=='10'
                 page.fill('#SEQ_OFFSET','-10')
                 assert 'S1 opening 10° · Fast return 5°' in page.inner_text('#offsetInfo')
                 assert page.input_value('#HOLD_MS')=='150'
                 assert page.input_value('#BRAKE_MS')=='60'
                 assert page.input_value('#RETURN_DELAY_MS')=='0'
+        page.reload()
+        page.wait_for_selector('#places input',state='attached')
+        status.update(live=True,locked=False)
+        for mode in ('sta','saved','forget'):
+            page.reload()
+            page.wait_for_selector('#places input',state='attached')
+            page.click('[data-tab=device]')
+            assert page.is_disabled('#ota') and page.is_enabled('#wifi')
+            if mode=='sta':
+                page.click('#drop')
+                page.click('#net0')
+                assert page.input_value('#ssid')=='Test-Network'
+                page.fill('#pwd','local-test')
+                page.once('dialog',lambda d:d.accept())
+                page.click('#wifi')
+            else:
+                page.click('#known .forget' if mode=='forget' else '#known button:not(.forget)')
+                assert 'lock' not in page.inner_text('#forgetInfo').lower()
+                page.click('#confirmForget')
+            page.wait_for_selector('#reboot')
+            assert requests[-1]==mode
         page.reload()
         page.wait_for_selector('#places input',state='attached')
         status.update(state='running',live=True,locked=False,phase='feed',shuffle=True,seat=1,
