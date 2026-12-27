@@ -6,11 +6,13 @@
 
 ## 本地构建
 
-在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020176` 代表 2.1.76。
+在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020178` 代表 2.1.78。
 
 ```sh
 node build.mjs
 python tests/test_ota.py
+python tests/test_network.py
+python tests/test_portal.py
 ```
 
 第一步生成离线刷机页 `docs/index.html` 和配套的 `.dealer` 文件。第二步核对两种打包方法的输出，并模拟升级、重刷、降级以及损坏文件的处理。测试无需连接主板。

@@ -1,4 +1,4 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.76
+# Orbit Lite Single-Outlet Card Dealer 2.1.78
 
 **Web unlock**  Tap Unlock and check the park angle shown on the page. Keep hands and objects clear, then tap Unlock and park. If prompted, release S3 and check its wiring. Dismissing the prompt leaves the servo off. Locking also requires on-page confirmation before the board restarts.
 
@@ -36,7 +36,11 @@ This is a manual timing adjustment. Each M2 feed and reverse pulse is extended o
 
 **Full reverse** doubles the reverse duration once on the preceding card. For example, selecting it at card 34 means the reverse after card 33 takes 180 ms when the base is 90 ms. With reverse time set to zero, no reverse occurs. Save your changes.
 
-**Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page polls every 2.5 seconds when idle and every 700 ms while running. Packet loss can occur while Wi-Fi remains connected.
+**Connection diagnostics** on the Device tab show up to six Wi-Fi losses since boot and six failed polls since page load. Check before rebooting or refreshing. The page waits 2.5 seconds between idle polls and 1.2 seconds after a reply during a deal, or 2 seconds after a slow reply. Background tabs suspend ordinary polls. Feed and servo tests keep the 700 ms heartbeat.
+
+**Automatic reconnection**　At startup, the board keeps up to three strong, secured access points for each saved Wi-Fi name. It tries the strongest first, then falls back to connecting by network name if that fails. Device diagnostics show the channel, number of candidates and gateway check status.
+
+The board attempts to reconnect after 10 seconds without Wi-Fi. While associated, it can also check the local router via DNS. Once the router has replied twice, three consecutive missed responses and at least 12 seconds without a status request trigger a reconnect attempt. Checks continue beyond 60 seconds. Routers that never reply use radio status alone. The board tries alternative access points on the same network, then the network name, spacing retries up to 60 seconds apart. It does not rescan during a deal. Switching access points does not reboot the board or repeat a card.
 
 **Final card boost** · Enable it below the feed segments and save. Upgrading keeps the segments and removes the four opening and closing adjustments. This option defaults to off. For the last card of a regular deal the turntable completes its move before feeding. M2 runs forward, reverse, forward, reverse, forward. Each forward stroke lasts twice the final card’s segment time. The table then parks. The counter advances once. Shuffle and tests are unchanged.
 

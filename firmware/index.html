@@ -886,6 +886,9 @@ function diagnosticView(){
  [t('信号强度','Signal'),signal(d.rssi)],[t('可用内存','Free heap'),Math.round(d.mem/1024)+' KiB'],
  [t('断线次数','Wi-Fi losses'),d.drops??'–'],[t('请求过多被拒','Busy rejections'),d.busy],
  [t('服务超时','Server timeouts'),d.timeouts??'–'],[t('内存不足','Memory errors'),d.lowmem??'–'],
+ [t('重连尝试','Reconnect attempts'),d.retries??'–'],[t('网关连续未响应','Gateway misses'),d.missed??'–'],
+ [t('Wi-Fi 信道','Wi-Fi channel'),d.channel??'–'],[t('候选节点','Candidate nodes'),d.nodes??'–'],
+ [t('网关检测','Gateway check'),d.replies===2?t('已验证','Verified'):t('未验证','Unverified')],
  [t('采样错误','Sample errors'),d.errors],[t('最近轮询','Last poll'),lastPoll==null?'–':lastPoll+' ms']]
  $('diagData').replaceChildren(...rows.map(([key,val])=>{
   const wrap=document.createElement('div'),a=document.createElement('dt'),b=document.createElement('dd')
@@ -1290,7 +1293,7 @@ async function act(op,data){
  }finally{
   if(op==='ota')$('upload').hidden=true
   if(op==='scan')scanning=false
-  if(stamp===generation){busy=false;render();poll()}
+  if(stamp===generation){busy=false;render();if(online&&initialized)schedulePoll();else poll()}
  }
 }
 function config(kind){
@@ -1397,15 +1400,17 @@ $('ota').onclick=()=>{
 $('eye').onclick=()=>{$('pwd').type=$('pwd').type==='password'?'text':'password';$('eye').setAttribute('aria-pressed',$('pwd').type==='text')}
 $('file').onchange=()=>{$('fileName').textContent=$('file').files[0]?.name||t('未选择任何文件','No file selected')}
 function pollDelay(){
- if(misses===1)return 400
+ if(misses===1)return 800
  if(misses>1)return Math.min(6000,misses*1000)
- return s.state==='running'||s.trial||s.probe!=null?700:s.standby?4000:2500
+ if(s.trial||s.probe!=null)return 700
+ if(s.state==='running')return lastPoll>750?2000:1200
+ return s.standby?4000:2500
 }
 function schedulePoll(){
  clearTimeout(pollTimer)
  if(halt)return
  pollTimer=setTimeout(()=>{
-  if(document.hidden&&s.state!=='running'&&!s.trial)return
+  if(document.hidden&&!s.trial&&s.probe==null)return
   if(busy||reading)schedulePoll()
   else poll()
  },pollDelay())

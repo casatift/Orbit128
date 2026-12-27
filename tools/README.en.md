@@ -6,11 +6,13 @@ Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factor
 
 ## Local build
 
-Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020176` means 2.1.76.
+Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020178` means 2.1.78.
 
 ```sh
 node build.mjs
 python tests/test_ota.py
+python tests/test_network.py
+python tests/test_portal.py
 ```
 
 The first command generates the offline installer at `docs/index.html` and its matching `.dealer` file. The second compares the output of both packaging methods and simulates upgrades, reinstalls, downgrades and damaged files. These tests run without a board.

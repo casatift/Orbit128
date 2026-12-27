@@ -56,12 +56,25 @@ async def read_request(reader, host, portal=False):
             raise ValueError('headers')
         buf += chunk
     head, body = buf.split(b'\r\n\r\n', 1)
-    lines = head.decode().split('\r\n')
-    method, path, ver = lines[0].split()
+    # Do not copy or decode bulky browser headers that the device never uses.
+    start = head.find(b'\r\n')
+    if start < 0:
+        raise ValueError('headers')
+    method, path, ver = head[:start].decode().split()
     fields = {}
-    for line in lines[1:]:
-        k, v = line.split(':',1)
-        fields[k.lower()] = v.strip()
+    while start >= 0:
+        begin = start+2
+        start = head.find(b'\r\n',begin)
+        end = len(head) if start < 0 else start
+        colon = head.find(b':',begin,end)
+        if colon <= begin:
+            raise ValueError('headers')
+        key = head[begin:colon].decode().lower()
+        if key in ('host','x-dealer','origin','content-length'):
+            if key in fields:
+                raise ValueError('headers')
+            fields[key] = head[colon+1:end].strip().decode()
+    del buf, head, chunk
     authority = fields.get('host','').lower()
     local = authority in (host, host+':80','dealer.local','dealer.local:80')
     if method == 'GET' and local and path.split('?',1)[0] in ('/', '/index.html'):
@@ -94,7 +107,7 @@ def header(code, mime, size, zipped=False):
             % (code,mime,'Content-Encoding: gzip\r\n' if zipped else '',size)).encode()
 
 
-def scan_wifi(saved=None):
+def scan_wifi(saved=None, nodes=None):
     import network
     import gc
     gc.collect()
@@ -108,7 +121,7 @@ def scan_wifi(saved=None):
         if not active:
             sta.active(False)
     found = {}
-    for raw, _, channel, rssi, auth, hidden in rows:
+    for raw, bssid, channel, rssi, auth, hidden in rows:
         if not raw or hidden or not 1 <= channel <= 14 or len(raw) > 32:
             continue
         try:
@@ -119,6 +132,13 @@ def scan_wifi(saved=None):
             continue
         if saved is not None and (name not in saved or auth == 0):
             continue
+        if nodes is not None and auth and len(bssid)==6:
+            choices=nodes.setdefault(name,[])
+            if not any(entry[1]==bssid for entry in choices):
+                choices.append((rssi,bssid))
+                choices.sort(reverse=True)
+                if len(choices)>3:
+                    choices.pop()
         if name not in found or rssi > found[name][1]:
             found[name] = (name, rssi, auth != 0)
     return sorted(found.values(), key=lambda row: -row[1])[:32]
@@ -183,6 +203,7 @@ class Web:
         self.app, self.host, self.clock = app, host, clock
         self.busy = 0
         self.diag = None
+        self.last_api = None
         self.rejected = 0
         self.timeouts = 0
         self.lowmem = 0
@@ -251,6 +272,8 @@ class Web:
                 if msg.get('op') not in ('status','sync','stop','abort') and msg.get('rig')!='six':
                     raise ValueError('reload')
                 op = msg.get('op')
+                if op in ('sync','status'):
+                    self.last_api = self.clock()
                 if op in ('wifi','relock','scan'):
                     a = self.app
                     a.idle_at = self.clock()
