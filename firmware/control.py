@@ -28,6 +28,7 @@ class Control:
         self.live = live
         self.allow_arm = False
         self.saved = storage.load()
+        self.bank = None
         self.servo = storage.servo()
         self.button_enabled = storage.button_enabled()
         if self.button_enabled:
@@ -147,7 +148,7 @@ class Control:
                         del result['seat']
         if d.probe is not None:
             result['elapsed']=d.feed_elapsed
-            result['duration']=d.cfg.FEED_MS
+            result['duration']=d.compensated(d.cfg.FEED_MS)
         if self.trial:
             result['moving']=d.moving
         if full:
@@ -160,6 +161,8 @@ class Control:
             result['cfg'] = values(self.saved)
             result['presets'] = self.storage.presets
             result['rig'] = 'six'
+            if self.bank:
+                result['bank'] = self.bank.summary()
         return result
 
     def restore(self):
@@ -228,7 +231,8 @@ class Control:
             config=values(self.saved)
             for field in ('SPEED','FEED_MS','BACK_SPEED','BACK_MS'):
                 config[field]=msg['params'][field]
-            config['BRAKE_MS']=msg['params'].get('BRAKE_MS',config['BRAKE_MS'])
+            for field in ('BRAKE_MS','VOLT_PCT'):
+                config[field]=msg['params'].get(field,config[field])
             config['CURVE']=()
             cfg = Profile(config)
             self.active(now, motion=True)
@@ -290,17 +294,31 @@ class Control:
             if not self.can_arm():
                 raise ValueError('held')
             self.arm(now)
+        elif op == 'preset' and self.bank and d.state == 'idle' and not d.moving:
+            import gc
+            gc.collect()
+            self.active(now)
+            result = self.bank.change(msg)
+            if result:
+                slot, data = result
+                apply_idle(d, self.storage, data)
+                self.saved = d.cfg
+                self.shuffling = self.single = False
+                self.bank.select(slot)
+            self.revision += 1
         elif op == 'save' and d.state == 'idle':
             if not isinstance(msg.get('cfg'), dict):
                 raise ValueError('settings')
             if any(k not in ('SEATS','CARDS_EACH','EXTRA_FIRST','DEAL_MODE','TURN_DPS','ACCEL_MS','DECEL_MS',
                              'SETTLE_MS','PARK','FEED_MS','SPEED','BACK_MS','BACK_SPEED','LEAD_PCT','RETURN_DPS',
-                             'FIRST_FEED','FINAL_FEED',
+                             'FIRST_FEED','FINAL_FEED','VOLT_PCT',
                              'BRAKE_MS','SEQ_OFFSET','RETURN_DELAY_MS','HOLD_MS','ROUND_BACK',
                              'CURVE')
                    for k in msg['cfg']):
                 raise ValueError('settings')
             apply_idle(d, self.storage, msg['cfg'])
+            if self.bank and self.bank.selected >= 0 and values(d.cfg) != values(self.saved):
+                self.bank.modified = True
             self.active(now)
             self.saved = d.cfg
             self.shuffling = False
@@ -339,7 +357,7 @@ class Control:
         else:
             raise ValueError('busy')
         self.serial += 1
-        return self.status(client, now, op == 'save')
+        return self.status(client, now, op in ('save','preset'))
 
     def center_test(self, now):
         self.restore()

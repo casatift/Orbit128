@@ -1,4 +1,5 @@
 """Create an unsigned Orbit Lite application package with a SHA-256 checksum."""
+import gzip
 import hashlib
 import sys
 from pathlib import Path
@@ -9,6 +10,8 @@ ROOT = Path(__file__).resolve().parent
 
 def payload(name):
     data = (ROOT/name).read_bytes()
+    if name == 'index.html':
+        return gzip.compress(data, compresslevel=9, mtime=0)
     # Same size reduction as build.mjs. Keep the firmware below the existing OTA limit.
     if name.endswith('.py'):
         # One space per indentation level. The OTA tests compare parsed programs.

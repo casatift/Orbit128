@@ -63,6 +63,7 @@ def verify(reference=None):
         snapshot['cfg'].setdefault('ROUND_BACK',0)
         snapshot['cfg'].setdefault('FINAL_FEED',0)
         snapshot['cfg'].setdefault('FIRST_FEED',1)
+        snapshot['cfg'].setdefault('VOLT_PCT',0)
         for k in tuple(snapshot['cfg']):
             if k.startswith('EDGE_'):
                 del snapshot['cfg'][k]

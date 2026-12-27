@@ -34,8 +34,25 @@ async def test():
             packed = pack_update.payload(name)
             assert ast.dump(ast.parse(original)) == ast.dump(ast.parse(packed)), name
     latest=pack_update.package(current)
-    assert latest==package(build)
-    previous={int(code):package(code) for code in ('020172','020171','020170','020169','020168','020167','020166','020165','020164','020163','020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130')}
+    # zlib implementations may use different deflate streams. Verify both
+    # containers and require identical decoded resources and programs.
+    import gzip, hashlib, struct
+    def unpack(blob):
+        assert hashlib.sha256(blob[:-32]).digest()==blob[-32:]
+        assert blob[:8]==b'ORBIT128'
+        lengths=struct.unpack('>10I',blob[8:48])
+        assert 48+sum(lengths)+32==len(blob)<=150000
+        at=48
+        files={}
+        for name,n in zip(pack_update.FILES,lengths):
+            data=blob[at:at+n]
+            files[name]=gzip.decompress(data) if name=='index.html' else data
+            at+=n
+        assert files['index.html']==(root/'firmware/index.html').read_bytes()
+        return files
+    assert unpack(latest)==unpack(package(build))
+    await attempt(package(build),20175,current,48)
+    previous={int(code):package(code) for code in ('020175','020174','020173','020172','020171','020170','020169','020168','020167','020166','020165','020164','020163','020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():

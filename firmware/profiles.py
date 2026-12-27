@@ -6,7 +6,7 @@ DEFAULTS = dict(SEATS=(15,60,105,150), CARDS_EACH=27,
                 SPEED=-100, FEED_MS=255, BACK_SPEED=100, BACK_MS=100,
                 PARK=15, TURN_DPS=90, ACCEL_MS=300, DECEL_MS=300, SETTLE_MS=0,
                 DEAL_MODE=0, LEAD_PCT=100, RETURN_DPS=150, EXTRA_FIRST=0,
-                FIRST_FEED=1, FINAL_FEED=0,
+                FIRST_FEED=1, FINAL_FEED=0, VOLT_PCT=0,
                 BRAKE_MS=100, SEQ_OFFSET=0,
                 RETURN_DELAY_MS=50, CURVE=(), HOLD_MS=250, ROUND_BACK=0)
 FIELDS = tuple(DEFAULTS)
@@ -200,6 +200,7 @@ class Storage:
             # The active preset carries global adjustments in its optional tail.
             # Earlier versions read only positions 0..2 and can still load this slot.
             # Retired edge boosts occupy slots 3,4,13,14. Never reuse them.
+            data['VOLT_PCT'] = saved[18] if len(saved)>18 else 0
             data['FIRST_FEED'] = saved[17] if len(saved)>17 else DEFAULTS['FIRST_FEED']
             data['FINAL_FEED'] = saved[16] if len(saved)>16 else 0
             data['ROUND_BACK'] = saved[15] if len(saved)>15 else 0
@@ -272,7 +273,7 @@ class Storage:
         self.presets[str(len(cfg.SEATS))]=[cfg.SEATS,cfg.CARDS_EACH,cfg.EXTRA_FIRST]
         return cfg
 
-    def save(self, changes):
+    def save(self, changes, check_only=False):
         seq, key, current, presets = self.latest()
         data = values(current)
         data.update(changes)
@@ -294,13 +295,16 @@ class Storage:
         presets[str(len(cfg.SEATS))].extend([0,0,
                                             data.pop('BRAKE_MS'),data.pop('SEQ_OFFSET'),
                                             data.pop('RETURN_DELAY_MS'),50,0,20,data.pop('CURVE'),data.pop('HOLD_MS'),
-                                            0,0,data.pop('ROUND_BACK'),data.pop('FINAL_FEED'),data.pop('FIRST_FEED')])
+                                            0,0,data.pop('ROUND_BACK'),data.pop('FINAL_FEED'),data.pop('FIRST_FEED'),
+                                            data.pop('VOLT_PCT')])
         data['presets']=presets
         for k in presets:
             presets[k][0] = anchored(presets[k][0], cfg.PARK)
         raw = json.dumps([2, seq+1, data]).encode()
         if len(raw)+8 > MAX_BYTES:
             raise ValueError('Profile too large')
+        if check_only:
+            return cfg
         self.nvs.set_blob(dest, checksum(raw) + raw)
         self.nvs.commit()
         check = self._read(dest)
@@ -319,3 +323,120 @@ def apply_idle(dealer, storage, changes):
     dealer.count = 0
     dealer.tallies = None
     return values(cfg)
+
+
+# One file per named preset, shared by both firmware slots. Keep only
+# summaries in RAM. Active dealing parameters still use the two NVS copies.
+class Bank:
+    def __init__(self, store, root):
+        self.root = root
+        self.store = store
+        self.items = {}
+        self.selected = -1
+        self.modified = False
+
+    def path(self, slot):
+        return self.root + 'preset' + str(slot)
+
+    def read(self, path):
+        with open(path, 'rb') as f:
+            raw = f.read(2049)
+        if len(raw) > 2048 or checksum(raw[8:]) != raw[:8]:
+            raise ValueError('damaged')
+        name, data = json.loads(raw[8:].decode())
+        cfg = Profile(data)
+        if cfg.SEATS[0] != cfg.PARK or not isinstance(name, str):
+            raise ValueError('damaged')
+        return name, cfg
+
+    def index(self, slot, name, c):
+        self.items[slot] = [slot, name, len(c.SEATS), c.CARDS_EACH,
+                            c.EXTRA_FIRST, c.DEAL_MODE, len(c.CURVE) or 1, c.VOLT_PCT]
+
+    def load(self, current):
+        try:
+            chosen = self.store.nvs.get_i32('named_slot')
+        except OSError:
+            chosen = -1
+        import gc
+        for i in range(8):
+            gc.collect()
+            try:
+                name, cfg = self.read(self.path(i))
+                self.index(i, name, cfg)
+                if chosen == i:
+                    self.selected = i
+                    self.modified = values(current) != values(cfg)
+            except OSError as e:
+                if e.args[0] not in (2, -2):
+                    self.items[i] = [i, None]
+            except (ValueError, TypeError, KeyError, IndexError, OverflowError):
+                self.items[i] = [i, None]
+
+    def select(self, slot):
+        if self.selected != slot:
+            self.store.nvs.set_i32('named_slot', slot)
+            self.store.nvs.commit()
+            self.selected = slot
+        self.modified = False
+
+    def summary(self):
+        return [list(self.items.values()), self.selected, self.modified]
+
+    def change(self, msg):
+        import os
+        action = msg.get('action')
+        i = msg.get('slot')
+        if action not in ('create','use','update','rename','copy','delete'):
+            raise ValueError('request')
+        if action != 'create' and (type(i) is not int or i not in self.items):
+            raise ValueError('stale')
+        if action == 'delete':
+            if i == self.selected:
+                self.select(-1)
+            os.remove(self.path(i))
+            del self.items[i]
+            return
+        if action in ('create','update'):
+            if action == 'update' and i != self.selected:
+                raise ValueError('stale')
+            if type(msg.get('cfg')) is not dict:
+                raise ValueError('settings')
+            cfg = Profile(msg['cfg'])
+            if cfg.SEATS[0] != cfg.PARK:
+                raise ValueError('anchor')
+            if action == 'update':
+                name = self.items[i][1]
+        else:
+            name, cfg = self.read(self.path(i))
+        if action in ('create','copy'):
+            if len(self.items) >= 8:
+                raise ValueError('slots')
+            i = next(j for j in range(8) if j not in self.items)
+        if action in ('create','rename','copy'):
+            name = msg.get('name')
+            if not isinstance(name,str):
+                raise ValueError('name')
+            name = name.strip()
+            if (not name or len(name.encode()) > 72 or any(ord(ch)<32 for ch in name)
+                    or any(j != i and self.items[j][1] == name for j in self.items)):
+                raise ValueError('name')
+        data = values(cfg)
+        if action in ('create','update'):
+            # Check the per-player geometry and NVS size before replacing any snapshot.
+            self.store.save(data, check_only=True)
+        if action != 'use':
+            tmp = self.root + 'preset.tmp'
+            raw = json.dumps([name, data]).encode()
+            if len(raw) > 2040:
+                raise ValueError('size')
+            with open(tmp,'wb') as f:
+                if f.write(checksum(raw)+raw) != len(raw)+8:
+                    raise OSError('short write')
+            n, check = self.read(tmp)
+            if n != name or values(check) != data:
+                raise OSError('preset readback')
+            getattr(os, 'replace', os.rename)(tmp, self.path(i))
+            self.index(i, name, cfg)
+        if action in ('use','create','update'):
+            return i, data

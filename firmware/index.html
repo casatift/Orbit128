@@ -79,6 +79,8 @@ input[type=number]{text-align:right;font-size:13px}
 #tune input[type=range]{display:block;height:28px;background:linear-gradient(#e5e5e0,#e5e5e0) no-repeat center/100% 2px;margin-bottom:7px}
 #tune input[type=range]:focus-visible{outline:1px dotted #777}
 #leadInfo{display:block;margin-top:10px}
+#voltInfo{display:block;line-height:1.6;margin-bottom:16px}
+#curve .calibrate{color:inherit;font-weight:600;margin:6px 0}
 #firstRow,#curve{margin-top:16px;padding-top:14px;border-top:1px solid var(--border-divider)}
 #curve h2{margin:0;font-size:16px;font-weight:600;color:inherit}
 #segments{background:#f7f7f5;border:1px solid #e8e8e4;border-radius:16px;padding:3px 8px;font-size:12px}
@@ -126,11 +128,6 @@ input[type=number]{text-align:right;font-size:13px}
 #known button{padding:0 8px;font-size:13px;border:0;height:42px;min-width:44px}
 #known>div{padding:3px 0;gap:5px}
 #known b{min-width:0}
-#forgetBox{width:min(340px,90vw);padding:22px;color:inherit;border:1px solid #e8e8e4;border-radius:12px}
-#forgetBox::backdrop{background:#14141355}
-#forgetBox strong{overflow-wrap:anywhere}
-#forgetBox p{font-size:13px;margin:10px 0 20px;color:#60605b}
-#confirmForget.forget{background:#c93b2b;color:white;border:0}
 .forget{color:#c93b2b}
 #picker{position:relative;scroll-margin:110px 0 85px}
 #device #ssid{padding-right:42px}
@@ -184,7 +181,6 @@ progress{width:100%;height:5px;accent-color:#141413}
 :lang(en) .strip .bar{height:auto;min-height:44px;padding-block:5px}
 :lang(en) #state{line-height:1.3}
 :lang(en) .strip .actions{flex:none}
-:lang(en) #forgetBox button{white-space:normal;line-height:1.2}
 @media(max-width:420px){
  #build,#stateLabel{display:none}
  :lang(en) .pair button{padding:0 5px;font-size:12px}
@@ -196,6 +192,37 @@ progress{width:100%;height:5px;accent-color:#141413}
  #connection,#language{font-size:11px}
  :lang(en) #deal .actions button{padding:0 4px;gap:2px}
 }
+
+ .ps{background:#f7f7f5;display:flex;align-items:center;justify-content:space-between;padding:0 14px;width:100%;margin:12px 0 4px;height:47px;font-size:14px;font-weight:600}
+ .ps small{margin-left:7px}.ps svg{width:14px}
+ .panel{position:fixed;bottom:0;left:0;right:0;background:white;border-radius:19px 19px 0 0;padding:12px 23px 24px;z-index:31}
+ .panel:before{content:'';display:block;width:36px;height:4px;border-radius:6px;background:#dfdfdb;margin:0 auto 12px}
+ .shade{background:#0004;position:fixed;inset:0;z-index:30}
+ .panel .row b{font-size:18px}.panel button{border:none;font-size:14px}
+ .panel .option{width:100%;text-align:left;display:flex;justify-content:space-between;padding:15px 0;height:auto;border-bottom:1px solid #efefea;border-radius:0}
+ .option strong{display:block;font-size:15px;font-weight:600;margin-bottom:3px}.option small{display:block;letter-spacing:.1px}
+ .panel .btn-primary{width:100%;height:45px;margin-top:18px}
+ .panel .manage{padding:0;color:#70706a;font-size:13px}
+ #tune .badge{grid-column:1/-1}.badge button{padding:0 10px;height:34px;font-size:12px}
+ .panel input{width:100%;height:44px;margin:8px 0 14px;font-size:15px}.panel label{display:block;margin-top:15px;color:#70706a;font-size:12px}
+ .panel p{font-size:13px;line-height:1.8;color:#656560}.panel .info{background:#f7f7f5;border-radius:8px;padding:13px;margin:6px 0}
+ .panel .info b{display:block;margin-bottom:4px;font-size:14px}
+ 
+.panel{max-width:450px;margin:auto;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;padding-bottom:calc(23px + env(safe-area-inset-bottom))}
+.panel strong,.badge b,.ps span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.option>span,.badge b,.panel #psHead{min-width:0;text-align:left;overflow-wrap:anywhere}
+.panel .option strong{max-width:310px}.panel .option small{white-space:normal}
+.panel .pair button,.panel button.secondary{border:1px solid #ddd;margin-top:14px}
+.panel button.secondary{width:100%;white-space:normal;overflow-wrap:anywhere;height:auto;min-height:43px}
+.panel .pair{gap:4px}.panel .pair button{padding:0 6px}
+.panel p{overflow-wrap:anywhere}
+.badge small{padding-left:6px}
+#msg{z-index:40;pointer-events:none}
+#questionText{white-space:pre-wrap;font-size:14px;margin:10px 0 4px;color:#343431}
+#acceptAction{height:auto;min-height:46px;padding:10px;white-space:normal}
+#arm{touch-action:manipulation}
+@media(max-width:767px){#arm{min-width:64px;height:36px}}
+@media(min-width:700px){.panel{bottom:auto;top:50%;transform:translateY(-50%);border-radius:18px}}
 </style></head>
 <body>
 <header><div class="wrap bar">
@@ -210,7 +237,7 @@ progress{width:100%;height:5px;accent-color:#141413}
 <div id="reboot" hidden></div>
 <section id="deal">
 <article class="surface-card spread">
-<div><h2>本局设置</h2><div class="rows">
+<div><h2>本局设置</h2><button class="ps" id="choose" disabled><span id="presetTitle"><b></b><small></small></span><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></button><div class="rows">
 <label class="setting">人数<select class="field mono" id="n"></select></label>
 <div class="setting"><label for="cards">每人张数</label><div class="parts"><button class="adjust" data-d="-1" aria-label="减少张数">−</button><input id="cards" class="field mono" type="number" min="1" max="54" required><button class="adjust" data-d="1" aria-label="增加张数">+</button></div></div>
 <div class="setting"><label for="extra" id="extraLabel">首位加发</label><div class="parts"><button class="adjust" data-d="-1" aria-label="减少加发张数">−</button><input id="extra" class="field mono" type="number" min="0" max="54" value="0" required><button class="adjust" data-d="1" aria-label="增加加发张数">+</button></div></div>
@@ -249,12 +276,13 @@ progress{width:100%;height:5px;accent-color:#141413}
 <article class="surface-card spread"><div><div class="row"><h2 id="seatTitle"></h2><small>转盘角度 · 步进 1°</small></div><div id="places"></div></div>
 <div class="row"><div class="actions"><button id="even">均分</button><button id="flip">反向</button></div><button class="save btn-primary">保存</button></div></article>
 </section>
-<section id="tune" hidden>
+<section id="tune" hidden><div class="badge row"><b id="activeName"><span></span><small></small></b><button id="storeAs" disabled></button></div>
 <article class="surface-card spread"><div><div class="row" style="margin-bottom:18px"><h2 style="margin:0">M2 搓轮</h2><small>HS3 · LA024 + LA016</small></div><div id="motor"></div>
 <label class="row" id="roundRow"><span>每轮末张退牌 +50%<small id="roundInfo"></small></span><input type="checkbox" id="ROUND_BACK" class="switch-pill" role="switch" aria-label="每轮末张退牌 +50%" aria-describedby="roundInfo"></label>
 <small id="leadInfo"></small>
 <div id="curve">
 <div class="row"><h2>送牌时间</h2><span id="segments"></span></div>
+<small class="calibrate">请在满电情况下进行调校</small>
 <small id="curveTotal"></small><small>双击曲线加点。拖动圆点，左右改张号，上下改时间。</small>
 <div id="plot"><div class="row"><small id="cursor"></small><b class="mono" id="readMs"></b></div>
 <svg id="graph" role="slider" tabindex="0" aria-valuemin="1" aria-label="基础送牌时间"></svg></div>
@@ -284,7 +312,6 @@ progress{width:100%;height:5px;accent-color:#141413}
 <progress id="upload" hidden></progress><button class="btn-primary" id="ota">上传并升级</button><p id="safe"></p></article></div>
 <article class="surface-card stack"><div><h2>Wi-Fi 设置</h2><p id="link"></p></div>
 <div><small id="knownTitle"></small><div id="known"></div></div>
-<dialog id="forgetBox" aria-labelledby="forgetName" aria-describedby="forgetInfo"><strong id="forgetName"></strong><p id="forgetInfo"></p><div class="pair"><button id="cancelForget" autofocus>取消</button><button id="confirmForget" class="btn-primary">忘记并重启</button></div></dialog>
 <div id="home" class="stack"><div id="picker">
 <label for="ssid">网络名称</label>
 <input id="ssid" class="field" placeholder="选择或输入 SSID" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="nearby" aria-autocomplete="none">
@@ -351,6 +378,7 @@ function bindLabels(labels){
 }
 // END shared locale
 bindLabels({
+ '请在满电情况下进行调校':'Calibrate with a fully charged battery.',
  '每轮末张退牌 +50%':'Round-end reverse +50%',
  '首牌增强模式':'First card boost','末尾加强送牌':'Final card boost','送牌时间':'Feed time','基础送牌时间':'Base feed time',
  '起始张号':'Start card','送牌 ms':'Feed ms','完全退牌':'Full reverse','渐变':'Ramp','＋ 添加分段':'＋ Add segment',
@@ -378,6 +406,7 @@ initLanguage(refreshLanguage)
 function seatName(n){return t(n+' 号位','Seat '+n)}
 function playerCount(n){return t(n+' 人',n+(+n===1?' player':' players'))}
 const fields=[
+ ['VOLT_PCT','电压补偿 %',0,30,1,'Voltage compensation'],
  ['SPEED','送牌速度 %',1,100,1,'Feed speed'],['FEED_MS','送牌时间 ms',20,Number.MAX_SAFE_INTEGER,1,'Feed time'],
  ['BRAKE_MS','退牌前延迟 ms',60,500,1,'Delay before reverse'],
  ['BACK_SPEED','退牌速度 %',1,100,1,'Reverse speed'],['BACK_MS','退牌 ms',0,1000,1,'Reverse time'],
@@ -388,14 +417,18 @@ const fields=[
  ['SEQ_OFFSET','1 号位回程偏移 °',-10,10,.5,'Seat 1 return offset'],
  ['RETURN_DELAY_MS','回程送牌延后 ms',0,500,1,'Return feed delay'],
  ['ACCEL_MS','加速时间 ms',0,3000,1,'Acceleration'],['DECEL_MS','减速时间 ms',0,3000,1,'Deceleration'],['SETTLE_MS','到位等待 ms',0,3000,1,'Settle time']]
+const servoStart=fields.findIndex(([key])=>key==='PARK')
+const leadIndex=fields.findIndex(([key])=>key==='LEAD_PCT')
 fields.forEach(([key,title,min,max,step=1],i)=>{
  if(key==='FEED_MS')return
  let limit=max,unit=title.split(' ').pop()
- $(i<6?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+limit+'" step="'+step+'">')
+ $(i<servoStart?'motor':'servo').insertAdjacentHTML('beforeend','<label class="row"><span>'+title.slice(0,-unit.length)+'<small class="mono">'+unit+'</small></span><input class="field mono" id="'+key+'" required type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label><input aria-label="'+title+'" class="precision-slider" type="range" id="r'+key+'" min="'+min+'" max="'+limit+'" step="'+step+'">')
  const n=$(key),r=$('r'+key)
  r.oninput=()=>{n.value=r.value;changed()}
  n.addEventListener('input',()=>{if(n.validity.valid)syncRange(key)})
 })
+$('rVOLT_PCT').insertAdjacentHTML('afterend','<small id="voltInfo"></small>')
+$('VOLT_PCT').setAttribute('aria-describedby','voltInfo')
 $('rBACK_MS').after($('roundRow'))
 $('FIRST_FEED').onchange=$('ROUND_BACK').onchange=$('FINAL_FEED').onchange=changed
 function labelFields(){
@@ -586,6 +619,10 @@ function timing(k){
  }
  return m
 }
+function compensated(ms){
+ const v=$('VOLT_PCT')
+ return v.validity.valid?Math.round(ms*(100+v.valueAsNumber)/100):ms
+}
 function drawCurve(){
  if(!count||$('curveError').textContent||!rows.length)return
  const vals=rows.filter(r=>r[0]<=count).map(r=>r[1])
@@ -615,10 +652,10 @@ function drawCurve(){
  graph.innerHTML=svg+'<path d="'+path+' V104H'+left+'Z" fill="url(#wash)"/><path d="'+path+'" stroke="#141413" stroke-width="2" fill="none"/>'+nodes+
  '<path d="M'+cx+' '+cy+'V104" stroke="#aaa"/><circle cx="'+cx+'" cy="'+cy+'" r="5" fill="#141413" stroke="white"/>'
  $('cursor').textContent=t('第 '+card+' 张','Card '+card)+(rows.some(r=>r[0]===card&&(r[2]&1))&&+$('BACK_MS').value?t(' · 完全退牌',' · Full reverse'):'')
- $('readMs').textContent=ms+' ms'
+ $('readMs').textContent=ms+(compensated(ms)!==ms?' → '+compensated(ms):'')+' ms'
  graph.setAttribute('aria-valuenow',card)
  graph.setAttribute('aria-valuemax',count)
- graph.setAttribute('aria-valuetext',$('cursor').textContent+' '+ms+' ms')
+ graph.setAttribute('aria-valuetext',$('cursor').textContent+' '+$('readMs').textContent)
  function at(e){
   const m=graph.getScreenCTM()
   return Math.max(1,Math.min(count,1+Math.round(((e.clientX-m.e)/m.a-left)*(count-1)/(285-left))))
@@ -687,26 +724,29 @@ function leadInfo(){
  $('curveError').textContent=error
  $('segments').textContent=rows.length===1?t('统一时间','Uniform'):t(rows.length+' 段',rows.length+' segments')
  const last=rows[rows.length-1][0],back=+$('BACK_MS').value
+ $('voltInfo').textContent=!$('VOLT_PCT').validity.valid?t('请输入 0 至 30 的整数','Enter a whole number from 0 to 30'):
+  t('满电设为 0%。出牌变慢或出不来时，逐步调高，最多 30%。送牌和退牌时间同步延长。','Set to 0% at full charge. If feeding slows or fails, increase gradually up to 30% to extend both feed and reverse times.')+
+  (!error&&$('BACK_MS').validity.valid?t(' 试送 ',' Test feed ')+compensated(rows[0][1])+t(' ms，退牌 ',' ms, reverse ')+compensated(back)+' ms':'')
  $('preInfo').textContent=$('FIRST_FEED').checked?
-  t('每局仅一次，先送 150 ms、退 100 ms、停 100 ms，再发第一张。独立于普通退牌设置。','Once per deal, feed 150 ms, reverse 100 ms, then wait 100 ms before card 1. Independent of normal reverse timing.'):
+  t('每局仅一次，先送 '+compensated(150)+' ms、退 '+compensated(100)+' ms、停 100 ms，再发第一张。独立于普通退牌设置。','Once per deal, feed '+compensated(150)+' ms, reverse '+compensated(100)+' ms, then wait 100 ms before card 1. Independent of normal reverse timing.'):
   t('直接发第一张，不预送、不预退。','Start with card 1 directly.')
- const round=$('ROUND_BACK').checked,roundMs=Math.round(back*1.5)
+ const round=$('ROUND_BACK').checked,roundMs=compensated(Math.round(back*1.5))
  $('roundInfo').textContent=!$('BACK_MS').validity.valid?'—':!back?t('退牌已关闭','Reverse off'):
   (round?roundMs+' ms · ':'')+t('完全退牌优先，末次送完不退','Full reverse takes priority. No reverse after the final feed.')
  $('curveTotal').textContent=t('共 '+count+' 张',count+' cards')+(last>count?t(' · 超出本局的起点保留',' · Later points retained'):'')
- $('reverseNote').textContent=back?t('完全退牌在该段前执行一次，共 ','Full reverse before segment: ')+2*back+' ms':t('退牌已关闭','Reverse off')
+ $('reverseNote').textContent=back?t('完全退牌在该段前执行一次，共 ','Full reverse before segment: ')+compensated(2*back)+' ms':t('退牌已关闭','Reverse off')
  if(!Number.isInteger(card)||card<1||card>count)card=1
  if(error){graph.replaceChildren();$('cursor').textContent=$('readMs').textContent='—'}
  else drawCurve()
- const end=error?0:timing(count)
- const rev=round?roundMs:back
+ const end=error?0:timing(count),boost=compensated(end*2)
+ const rev=round?roundMs:compensated(back)
  $('finalInfo').textContent=error||!$('BACK_MS').validity.valid?'—':!$('FINAL_FEED').checked?
   t('末张送一次，不退牌。开启后末张以双倍时长送 3 次。','The last card feeds once without reversing. Enable for 3 double-duration feeds.'):
-  t('仅第 '+count+' 张 · 每次送 '+end*2+' ms × 3','Card '+count+' only · Feed '+end*2+' ms × 3')+
+  t('仅第 '+count+' 张 · 每次送 '+boost+' ms × 3','Card '+count+' only · Feed '+boost+' ms × 3')+
   (rev?t(' · 中间退 '+rev+' ms × 2，最后不退',' · Reverse '+rev+' ms × 2 between feeds only'):t(' · 退牌已关闭',' · Reverse off'))
  const pct=$('LEAD_PCT'),ms=$('FEED_MS')
- const lead=Math.floor(pct.valueAsNumber*(error?ms.valueAsNumber:Math.max(end,...rows.filter(r=>r[0]<=count).map(r=>r[1])))/100)
- $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>ms.valueAsNumber?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
+ const lead=Math.floor(pct.valueAsNumber*compensated(error?ms.valueAsNumber:Math.max(end,...rows.filter(r=>r[0]<=count).map(r=>r[1])))/100)
+ $('leadInfo').textContent=!pct.validity.valid?t('请输入 0 至 200 的整数','Enter a whole number from 0 to 200'):!ms.validity.valid?t('请检查送牌时间','Check feed time'):lead?t('转向时最多提前 ','Feed lead up to ')+lead+' ms · '+(lead>compensated(ms.valueAsNumber)?t('可能在到位前送完','Feed may end before arrival'):t('跳过到位等待','Skip settling')):t('到位等待后送牌','Feed after settling')
 }
 for(let i=1;i<=6;i++)$('n').add(new Option(playerCount(i),i))
 let s={}, busy=false, online=false, reading=false, dirty=false, halt=false, generation=0, toast, presets={}, initialized=false
@@ -864,9 +904,11 @@ function render(){
  $('abort').hidden=!s.pending
  $('arm').hidden=!!s.pending
  $('arm').textContent=s.live?t('锁定','Lock'):t('解锁','Unlock')
- $('arm').disabled=!edit||!!s.trial||(!s.live&&!s.locked)||dirty
+ $('arm').disabled=!edit||!!s.trial||s.probe!=null||!!s.moving||!!s.stopping||(!s.live&&!s.locked)||dirty||halt
+ document.querySelector('.panel')?.refreshAction?.()
  $('stop').disabled=!!s.stopping||!!s.updating||(!s.live&&idle&&!s.trial&&online)
  all('input[type=number]:not(#ecoMin,#sleepMin),#even,#flip,#n,#patterns,#ROUND_BACK,#FIRST_FEED,#FINAL_FEED,input[type=range],.adjust,.save').forEach(b=>b.disabled=!edit)
+ labelPreset(edit&&!s.trial&&s.probe==null&&!s.moving&&!s.pending&&!s.stopping)
  slowTable()
  offsetInfo()
  all('#points .pt').forEach((el,i)=>{
@@ -935,13 +977,14 @@ function render(){
  if(misses===1&&!halt)$('connection').textContent=t('正在重连','Reconnecting')
  $('safe').textContent=s.live?t('升级固件前请锁定设备。','Lock the device before updating firmware.'):dirty?t('请先保存设置。','Save your changes first.'):t('升级期间请保持供电。','Keep the power on during the update.')
  $('ota').disabled=!edit||s.live||dirty
- $('wifi').disabled=!edit||!!s.trial||dirty
+ $('wifi').disabled=!edit||!!s.trial||s.probe!=null
  $('drop').disabled=!online||!idle||!!s.trial||!!s.updating
  if($('drop').disabled)closeWifi()
  $('ssid').placeholder=t('选择或输入 SSID','Choose or enter an SSID')
 }
 let networkState
 function refreshLanguage(){
+ if($('acceptAction'))closeSheet()
  press=tap=null
  pointLabels()
  $('msg').textContent=''
@@ -957,6 +1000,10 @@ function refreshLanguage(){
  render()
 }
 function receive(r){
+ if(r.bank){
+  library=r.bank[0].sort((a,b)=>a[0]-b[0]);chosen=r.bank[1];altered=r.bank[2]
+  closeSheet()
+ }
  if(r.cfg){
   if(r.rig!=='six'){halt=true;throw Error('reload')}
   piles=r.piles
@@ -995,6 +1042,10 @@ function showNetwork(r){
   $('build').textContent=$('version').textContent.split(" ").pop()
 }
 const errors={
+ get slots(){return t('已存满 8 套预设，请在管理中删除一套','All 8 slots are full. Remove a preset in Manage.')},
+ get name(){return t('请填写未使用的名称，最多 18 个字符','Choose an unused name up to 18 characters.')},
+ get damaged(){return t('预设读取失败，当前设置已保留','Could not read preset. Current settings are unchanged.')},
+
  get curve(){return t('张号 1 至 486，送牌时间至少 20 ms，均填整数','Use cards 1–486 and whole times of at least 20 ms')},
  get power(){return t('休眠时间须晚于节能待机','Sleep must start after standby.')},
  get cycle(){return t('请确认重新上电唤醒','Confirm power-cycle wake.')},
@@ -1025,22 +1076,15 @@ const errors={
  get piles(){return t('洗牌需要向前转 90°，请将停车角设在 5° 至 130°','Shuffle needs a 90° turn. Set the park angle to 5°–130°.')},
  get full(){return t('已保存 10 个网络，请先忘记一个网络','Ten networks saved. Forget one first.')}
 }
-function askNetwork(mode,ssid){
- const box=$('forgetBox'),{serial,rev,live}=s,forget=mode==='forget'
- if(s.state!=='idle'||s.trial||s.probe!=null)return say(errors.busy)
- $('forgetName').textContent=(forget?t('忘记','Forget'):t('连接','Connect to'))+t('“',' “')+ssid+t('”？','”?')
- $('forgetInfo').textContent=(dirty?t('未保存的设置将丢失。','Unsaved changes will be lost. '):'')+t('设备将重启，当前连接会断开。没有可用网络时会开启设备热点。','The device will restart and disconnect. Its hotspot will start if no network is available.')
- $('confirmForget').textContent=forget?t('忘记并重启','Forget & restart'):t('重启并连接','Restart & connect')
- $('confirmForget').classList.toggle('forget',forget)
- $('cancelForget').onclick=()=>box.close()
- $('confirmForget').onclick=()=>{
-  box.close()
-  if(!online)return say(t('设备离线，请检查连接','Device offline. Check the connection.'))
-  if(busy||halt||s.updating)return say(errors.busy)
-  if(serial!==s.serial||rev!==s.rev||live!==s.live)return say(errors.stale)
-  act('wifi',{mode,ssid})
- }
- box.showModal()
+function askNetwork(mode,ssid,password){
+ const forget=mode==='forget'
+ closeWifi()
+ const title=forget?t('忘记网络','Forget network'):t('连接 Wi-Fi','Connect to Wi-Fi')
+ const button=forget?t('忘记并重启','Forget and restart'):t('重启并连接','Restart and connect')
+ const warning=(dirty||powerEdit)?t('未保存的修改将丢失。','Unsaved changes will be lost. '):''
+ const detail=t('网络名称：','Network: ')+ssid+'\n'+warning+
+  t('设备会重启，当前连接将断开。若无法连接已保存的网络，设备会重新开启热点。','The board will restart and disconnect. Its hotspot will reopen if it cannot join a saved network.')
+ askAction(title,detail,button,()=>act('wifi',{mode,ssid,password}))
 }
 function showKnown(net){
  const names=net.saved||[]
@@ -1188,14 +1232,15 @@ function powerInfo(){
 $('ecoMin').oninput=$('sleepMin').oninput=()=>{powerEdit=true;powerInfo()}
 $('savePower').onclick=()=>{
  const sleep=+$('sleepMin').value,cycle=!!sleep&&!s.button_enabled
- if(cycle&&!confirm(t('未启用 S3，深睡后只能重新上电唤醒。确认保存？','S3 is off. Deep sleep requires a power cycle to wake. Save?')))return
- act('power',{standby:+$('ecoMin').value,sleep,cycle})
+ const save=()=>act('power',{standby:+$('ecoMin').value,sleep,cycle})
+ if(!cycle)return save()
+ askAction(t('开启深度休眠','Enable deep sleep'),t('未启用 S3，深度休眠后只能重新上电唤醒。','S3 is off. You will need to power cycle the board to wake it.'),t('保存省电设置','Save power settings'),save)
 }
 $('gear270').onchange=()=>{
  const deg=$('gear270').checked?270:180
  const drive=deg===270?'270° · 36/24':'180° · 40/20'
- if(confirm(t('确认实物匹配并切换至 ','Confirm matching hardware and switch to ')+drive+'?'))act('servo',{deg})
- else render()
+ $('gear270').checked=s.servo===270
+ askAction(t('切换舵机版本','Change servo type'),t('请确认舵机和齿轮与所选规格一致。','Check that the servo and gears match the selected drive. ')+drive,t('确认切换','Change drive'),()=>act('servo',{deg}))
 }
 $('useButton').onchange=()=>act('button',{enabled:$('useButton').checked})
 async function act(op,data){
@@ -1226,7 +1271,12 @@ async function act(op,data){
    return
   }
   if(op==='power'||op==='button')powerEdit=false
+  if(op==='preset'&&['rename','copy','delete'].includes(data.action))delete r.cfg
   receive(r)
+  if(op==='preset'){
+   say(data.action==='use'?t('已切换至「'+currentName()+'」','Applied “'+currentName()+'”'):data.action==='delete'?t('预设已删除','Preset deleted'):t('预设已保存','Preset saved'))
+   if(['rename','copy','delete'].includes(data.action))picker(true)
+  }
   if(op==='save'||op==='power'||op==='servo')say(t('设置已保存','Settings saved'))
   if(op==='button')say(s.button_enabled?t('实体按钮已启用','Button enabled'):t('实体按钮已关闭','Button disabled'))
   if(op==='abort')say(t('已急停','Emergency stop'))
@@ -1245,7 +1295,7 @@ async function act(op,data){
 }
 function config(kind){
  const cfg={}
- const selected=kind==='probe'?fields.slice(0,5):kind==='test'?fields.slice(fields.findIndex(([k])=>k==='PARK')):fields
+ const selected=kind==='probe'?fields.slice(0,leadIndex):kind==='test'?fields.slice(servoStart):fields
  for(const [key,label] of selected){
   if((key==='HOLD_MS'||key==='SEQ_OFFSET'||key==='RETURN_DELAY_MS')&&kind!=='save')continue
   const input=$(key)
@@ -1282,9 +1332,43 @@ function config(kind){
  return cfg
 }
 all('.save').forEach(b=>b.onclick=()=>{let cfg=config('save');if(cfg)act('save',{cfg})})
+// Captive-portal browsers can silently suppress native confirmation prompts.
+function askAction(title,message,label,run,unlock=false){
+ const {live,locked,serial,rev,servo}=s, park=$('PARK').value
+ const box=sheet(title,t('取消','Cancel'),closeSheet)
+ const note=document.createElement('p')
+ note.id='questionText'
+ note.textContent=message
+ box.setAttribute('aria-describedby',note.id)
+ box.append(note)
+ function stale(){
+  return !online||busy||halt||!initialized||s.updating||s.pending||s.stopping||s.moving||
+   s.trial||s.probe!=null||s.state!=='idle'||s.serial!==serial||s.rev!==rev||
+   s.live!==live||s.locked!==locked||s.servo!==servo||$('PARK').value!==park
+ }
+ const ok=btn(box,label,()=>{
+  if(!box.isConnected||ok.disabled||document.hidden)return
+  const invalid=stale()
+  closeSheet()
+  if(invalid)return say(online?errors.stale:t('设备离线，请检查连接','Device offline. Check the connection.'))
+  if(unlock&&s.can_arm===false)return say(errors.held)
+  run()
+ },'btn-primary')
+ ok.id='acceptAction'
+ box.refreshAction=()=>{
+  if(stale()){closeSheet();say(online?errors.stale:t('设备离线，请检查连接','Device offline. Check the connection.'));return}
+  ok.disabled=unlock&&s.can_arm===false
+  ok.textContent=ok.disabled?errors.held:label
+ }
+ box.refreshAction()
+}
 $('arm').onclick=()=>{
- if(s.live){if(confirm(t('锁定将重启设备，继续吗？','Locking restarts the device. Continue?')))act('relock')}
- else if(confirm('S1 '+s.servo+'° · '+t('解锁后 S1 将转至停车角 ','Unlocking moves S1 to ')+$('PARK').value+t('°，请确认转台没有阻挡。','°. Is the turntable clear?')))act('arm')
+ if($('arm').disabled||halt||!initialized)return
+ if(s.live)return askAction(t('锁定设备','Lock device'),t('锁定后主板会重启，网页将自动重新连接。','Locking restarts the board. This page will reconnect automatically.'),t('锁定并重启','Lock and restart'),()=>act('relock'))
+ const park=$('PARK').value
+ askAction(t('确认解锁','Confirm unlock'),
+  t('解锁后，S1 舵机将带动转台转到停车角 '+park+'°。请移开手和转台周围的物品。','After unlocking, S1 will move the turntable to the '+park+'° park angle. Keep hands and objects clear.'),
+  t('确认解锁并归位','Unlock and park'),()=>act('arm'),true)
 }
 $('stop').onclick=()=>act('stop')
 $('abort').onclick=()=>act('abort')
@@ -1303,12 +1387,12 @@ $('wifi').onclick=()=>{
  let ssid=$('ssid').value,password=$('pwd').value
  let len=x=>new TextEncoder().encode(x).length
  if(!ssid||len(ssid)>32||len(password)<8||len(password)>63)return say(errors.wifi)
- if(confirm(t('重启并试连 ','Restart and try connecting to ')+ssid+t('？','?')))act('wifi',{mode:'sta',ssid,password})
+ askNetwork('sta',ssid,password)
 }
 $('ota').onclick=()=>{
  let f=$('file').files[0]
  if(!f||!f.name.toLowerCase().endsWith('.dealer')||f.size<=1024||f.size>150000)return say(t('请选择 .dealer 固件包','Select a .dealer firmware file.'))
- if(confirm(t('请确认文件来源可信。安装 ','Only use trusted files. Install ')+f.name+t(' 并重启设备？',' and restart the device?')))act('ota',f)
+ askAction(t('安装固件','Install firmware'),t('请确认文件来源可信。升级将重启设备，请保持供电。','Only use trusted files. Keep the board powered during the update and restart.')+'\n'+f.name,t('安装并重启','Install and restart'),()=>act('ota',f))
 }
 $('eye').onclick=()=>{$('pwd').type=$('pwd').type==='password'?'text':'password';$('eye').setAttribute('aria-pressed',$('pwd').type==='text')}
 $('file').onchange=()=>{$('fileName').textContent=$('file').files[0]?.name||t('未选择任何文件','No file selected')}
@@ -1326,6 +1410,127 @@ function schedulePoll(){
   else poll()
  },pollDelay())
 }
+// Named presets are separate from the legacy per-player seat memory.
+let library=[],chosen=-1,altered=false
+const bySlot=i=>library.find(v=>v[0]===i)
+const changedPreset=()=>dirty||altered
+const currentName=()=>bySlot(chosen)?.[1]||t('自定义','Custom')
+function describe(n,count,extra,mode,segments,volt){
+ return playerCount(n)+' × '+count+t(' 张','')+(extra?'  +'+extra:'')+'　'+({0:t('顺序','Sequential'),2:t('往返','Zigzag'),3:t('分散','Spread')})[mode]+'　'+segments+t(' 段送牌',segments===1?' segment':' segments')+(volt?' · +'+volt+'%':'')
+}
+function labelPreset(ok){
+ const badge=changedPreset()?t('已修改','Modified'):''
+ for(const el of [$('choose'),$('storeAs')])el.disabled=!ok
+ for(const el of [$('presetTitle'),$('activeName')]){
+  el.firstElementChild.textContent=bySlot(chosen)?currentName():t('自定义 · 选择预设','Custom · Choose preset')
+  el.lastElementChild.textContent=badge
+ }
+ $('storeAs').textContent=t('存为预设','Save preset')
+ if(!ok&&document.querySelector('.panel'))closeSheet()
+}
+function closeSheet(){
+ const opener=document.querySelector('.panel')?.opener
+ all('.shade,.panel').forEach(el=>el.remove())
+ document.body.style.overflow=''
+ if(opener?.isConnected&&!opener.disabled)opener.focus({preventScroll:true})
+}
+function btn(box,text,fn,cls=''){
+ const b=document.createElement('button')
+ b.textContent=text;b.className=cls;b.onclick=fn;box.append(b);return b
+}
+function sheet(title,action,fn){
+ closeSheet()
+ clearTimeout(toast);$('msg').textContent=''
+ document.body.style.overflow='hidden'
+ document.body.insertAdjacentHTML('beforeend','<div class="shade"></div><div role="dialog" aria-modal="true" aria-labelledby="psHead" class="panel"><div class="row"><b id="psHead"></b></div></div>')
+ const box=document.querySelector('.panel')
+ box.opener=document.activeElement
+ document.querySelector('.shade').onclick=closeSheet
+ $('psHead').textContent=title
+ btn($('psHead').parentNode,action,fn,'manage').focus({preventScroll:true})
+ return box
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')closeSheet()
+ if(e.key==='Tab'&&$('acceptAction')){
+  const cancel=document.querySelector('.panel .manage'),ok=$('acceptAction')
+  e.preventDefault()
+  const next=document.activeElement===cancel&&!ok.disabled?ok:cancel
+  next.focus()
+ }
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('acceptAction'))closeSheet()})
+function submitPreset(action,slot,name,cfg){
+ closeSheet()
+ act('preset',{action,slot,name,cfg})
+}
+function picker(manage=false){
+ const box=sheet(manage?t('管理预设','Manage presets')+' · '+library.length+'/8':t('切换预设','Switch preset'),manage?t('完成','Done'):t('管理','Manage'),()=>picker(!manage))
+ if(!library.length){
+  const p=document.createElement('p')
+  p.textContent=t('还没有预设。将本局设置、座位角度和全部调校参数一起存到主板。','Save game settings, seat angles and all tuning values together on the board.')
+  box.append(p)
+ }
+ for(const [i,name,...params] of library){
+  const b=btn(box,'',()=>{
+   if(manage)return managePreset(i)
+   if(changedPreset())return askAction(t('切换预设','Switch preset'),t('切换到「'+name+'」将替换当前修改。','Switching to “'+name+'” will replace your current changes.'),t('确认切换','Switch preset'),()=>submitPreset('use',i))
+   submitPreset('use',i)
+  },'option')
+  b.innerHTML='<span><strong></strong><small></small></span><b></b>'
+  b.querySelector('strong').textContent=name??t('无法读取的预设','Unreadable preset')
+  b.querySelector('small').textContent=name?describe(...params):t('请在管理中删除','Remove in Manage')
+  b.lastElementChild.textContent=manage?'•••':chosen===i?'✓':''
+  b.disabled=!manage&&!name
+ }
+ btn(box,t('＋　将当前设置存为新预设','＋  Save as new preset'),()=>namePreset(),'btn-primary').disabled=library.length>=8
+ if(bySlot(chosen)&&changedPreset()&&!manage)btn(box,t('更新当前预设','Update current preset'),updatePreset,'secondary')
+}
+function updatePreset(){
+ closeSheet()
+ const c=config('save')
+ if(c&&bySlot(chosen))askAction(t('更新预设','Update preset'),t('用当前设置覆盖「'+currentName()+'」吗？','Overwrite “'+currentName()+'” with these settings?'),t('确认覆盖','Overwrite'),()=>submitPreset('update',chosen,undefined,c))
+}
+function namePreset(i=-1,rename=false){
+ const fresh=i===-1, entry=bySlot(i)
+ closeSheet()
+ const c=fresh?config('save'):null
+ if(fresh&&!c)return
+ if(library.length>=8&&!rename)return say(errors.slots)
+ const box=sheet(rename?t('重命名预设','Rename preset'):fresh?t('存为新预设','New preset'):t('复制预设','Copy preset'),t('取消','Cancel'),closeSheet)
+ box.insertAdjacentHTML('beforeend','<label for="pname"></label><input id="pname" class="field" maxlength="18" autocomplete="off"><div class="info"><b></b><p></p></div><p style="margin-top:14px" id="psTip"></p>')
+ box.querySelector('label').textContent=t('预设名称','Preset name')
+ const input=$('pname')
+ input.placeholder=t('例如  掼蛋 · 旧牌','e.g. Bridge · Paper')
+ input.value=fresh?'':entry[1]+(rename?'':t(' · 副本',' · Copy'))
+ box.querySelector('.info b').textContent=fresh?describe(c.SEATS.length,c.CARDS_EACH,c.EXTRA_FIRST,c.DEAL_MODE,c.CURVE.length||1,c.VOLT_PCT):describe(...entry.slice(2))
+ box.querySelector('.info p').textContent=t('含座位角度、S1 转台和 M2 搓轮全部设置','Includes seat angles and all S1 and M2 settings')
+ $('psTip').textContent=fresh&&bySlot(chosen)?t('原预设「'+currentName()+'」保持不变。','“'+currentName()+'” will stay unchanged.'):t('保存在主板上，换手机也能使用。','Saved on the board, available from any phone.')
+ const submit=btn(box,rename?t('完成','Done'):fresh?t('保存并使用','Save and apply'):t('保存副本','Save copy'),()=>{
+  const name=input.value.trim()
+  if(!name||name.length>18||library.some(([j,x])=>x===name&&(!rename||j!==i)))return $('psTip').textContent=errors.name
+  submitPreset(rename?'rename':fresh?'create':'copy',i,name,c||undefined)
+ },'btn-primary')
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)submit.click()}
+}
+function managePreset(i){
+ const name=bySlot(i)[1]
+ const box=sheet(name??t('无法读取的预设','Unreadable preset'),t('返回','Back'),()=>picker(true))
+ const pair=document.createElement('div');pair.className='pair';box.append(pair)
+ btn(pair,t('重命名','Rename'),()=>namePreset(i,true)).disabled=!name
+ btn(pair,t('复制','Copy'),()=>namePreset(i)).disabled=!name||library.length>=8
+ btn(pair,t('删除','Delete'),()=>{
+  askAction(t('删除预设','Delete preset'),t('删除「'+(name??'无法读取的预设')+'」？当前参数会保留。','Delete “'+(name??'Unreadable preset')+'”? Current settings will be kept.'),t('确认删除','Delete'),()=>submitPreset('delete',i))
+ })
+}
+$('choose').onclick=()=>picker()
+$('storeAs').onclick=()=>{
+ if(!bySlot(chosen)||!changedPreset())return namePreset()
+ const b=sheet(t('保存预设','Save preset'),t('取消','Cancel'),closeSheet)
+ btn(b,t('存为新预设','Save as new preset'),()=>namePreset(),'btn-primary').disabled=library.length>=8
+ btn(b,t('更新「'+currentName()+'」','Update “'+currentName()+'”'),updatePreset,'secondary')
+}
+
 render();poll()
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})
 </script></body></html>

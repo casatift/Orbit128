@@ -8,7 +8,7 @@ import gc
 import loader
 import board
 import machine
-from profiles import Storage
+from profiles import Storage, Bank
 from control import Control, DryBoard
 from web import Web, read_wifi, write_wifi, wifi_config, valid_pair, scan_wifi, portal_dns
 
@@ -242,6 +242,9 @@ async def run():
     info['home'] = 's3' if app.live else 'off'
     address = ap.ifconfig()[0]
     try:
+        gc.collect()
+        app.bank = Bank(store, loader.ROOT)
+        app.bank.load(app.saved)
         web = Web(app, address, time.ticks_ms, info)
         web.diag = Diagnostics(start,ap,info['mode']=='sta')
         if info['mode']=='sta':
@@ -256,7 +259,8 @@ async def run():
         gc.collect()
         server = await asyncio.start_server(web.serve, address, 80, backlog=3)
         with open(loader.folder+'index.html','rb') as f:
-            if not f.read(15).startswith(b'<!doctype html>'):
+            magic = f.read(15)
+            if magic != b'<!doctype html>' and magic[:3] != b'\x1f\x8b\x08':
                 raise ValueError('html')
         if web.portal:
             asyncio.create_task(portal_dns())

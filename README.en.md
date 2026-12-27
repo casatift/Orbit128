@@ -2,7 +2,7 @@
 
 [简体中文](README.md) · **English**
 
-**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.73 OTA](https://casatift.github.io/Orbit128/OrbitLite-v2.1.73.dealer) · [Controls and tuning](firmware/README.en.md)
+**[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.76 OTA](docs/OrbitLite-v2.1.76.dealer) · [Controls and tuning](firmware/README.en.md)
 
 Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–6 seats. Use a phone browser to choose Sequential, Zigzag or Spread. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.
 
@@ -12,9 +12,13 @@ Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to dea
 
 Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller with six silicone rings, an open deck, a revised arched gate and an upright PC003 battery. The STEP files, illustrated assembly guide and BOM are in the model package.
 
-## Version 2.1.73
+## Version 2.1.76
 
-Seat 1 return offset now accepts −10° to +10°. First card boost replaces the initial reverse. Enabled by default, it feeds for 150 ms, reverses for 100 ms and pauses for 100 ms before card 1. Disable it to start directly.
+**Phone and hotspot controls** · Unlock, lock, Wi-Fi, power, servo selection, OTA and preset changes now use on-page confirmation. This also works in the simulated hotspot window with system dialogs blocked. Clear the turntable before choosing **Unlock and park**. If the hotspot window does not open, visit [192.168.4.1](http://192.168.4.1/) while connected to Orbit Lite.
+
+**Up to eight presets** · Save a different combination of player count, cards, seat angles, deal mode and tuning for each game or card type. Open **Tuning → Save preset** and switch on **Deal**. The board stores the presets. Saving the current settings leaves named presets intact.
+
+**Voltage compensation** · Start at 0% with a fully charged battery. If feeding slows, raise compensation in 1% steps up to 30%. Both feed and reverse times increase without changing the base curve. Check this setting after switching presets and reset it to 0% after charging.
 
 Upgrading from 2.1.64 or earlier? Check your [feed segments](firmware/README.en.md) before dealing. The old opening and closing percentage boosts no longer apply. Your saved segment times are unchanged.
 
@@ -22,6 +26,18 @@ Upgrading from 2.1.64 or earlier? Check your [feed segments](firmware/README.en.
 
 <details>
 <summary>Previous releases and migration notes</summary>
+
+## Version 2.1.75 (archive)
+
+Added eight named presets on the board and compressed the control page for faster transfers.
+
+## Version 2.1.74 (archive)
+
+Added manual voltage compensation for feed and reverse times.
+
+## Version 2.1.73 (archive)
+
+Seat 1 return offset now accepts −10° to +10°. First card boost replaces the initial reverse. Enabled by default, it feeds for 150 ms, reverses for 100 ms and pauses for 100 ms before card 1. Disable it to start directly.
 
 ## Version 2.1.72 (archive)
 
@@ -111,7 +127,7 @@ The installer and the controller use the first Chinese or English entry in your 
 ## First installation over USB
 
 1. Disconnect the battery, motor and servo. Use only a USB data cable. Close other serial tools. Detection pauses the program on the board.
-2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.73** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
+2. Open the [installer](https://casatift.github.io/Orbit128/) in desktop Chrome or Edge. Leave **v2.1.76** selected. Click **Connect** and select the board in the serial port prompt. To work offline, extract the repository and open `docs/index.html`.
 3. After detection, click **Install** and confirm. Wait for **Safe to unplug**, then unplug and reconnect USB. Reconnect even if you only ran detection.
 4. Join **Orbit Lite** on your phone with password `88888888` and open [192.168.4.1](http://192.168.4.1/) to check the version. On **Device**, tap **Network name** to scan for a 2.4 GHz Wi-Fi network.
 5. Disconnect power before reconnecting S1 and M2. Clear the turntable before powering up. Power-up stays locked. Check the drive type first. S1 parks on unlock. Check the direction before loading cards.
@@ -132,6 +148,6 @@ Public releases from 2.1.30 onward accept standard `.dealer` packages. Lock the 
 ## Build and test
 
 - `firmware/` contains the MicroPython application, web controls and packager. `src/` contains the browser installer. GitHub Pages serves the static files in `docs/`.
-- Run `node build.mjs` without npm dependencies. Version `020173` in `firmware/build.txt` means 2.1.73. The installer also offers archived packages 2.1.72, 2.1.71, 2.1.70, 2.1.69, 2.1.68, 2.1.67, 2.1.66, 2.1.65, 2.1.64, 2.1.63, 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
+- Run `node build.mjs` without npm dependencies. Version `020176` in `firmware/build.txt` means 2.1.76. The installer also offers archived packages 2.1.75, 2.1.74, 2.1.73, 2.1.72, 2.1.71, 2.1.70, 2.1.69, 2.1.68, 2.1.67, 2.1.66, 2.1.65, 2.1.64, 2.1.63, 2.1.62, 2.1.61, 2.1.60, 2.1.59, 2.1.54, 2.1.50, 2.1.42, 2.1.36, 2.1.35, 2.1.32, 2.1.31 and 2.1.30.
 - Run `python firmware/pack_update.py custom.dealer` to package only the application. OTA preserves `boot.py`, `loader.py`, `settings.py` and saved Wi-Fi networks.
-- Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional `python tests/test_language.py` requires Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).
+- Run `python tests/test_ota.py` to test updates, reinstalls, downgrades and corrupt files. The optional browser tests `python tests/test_language.py` and `python tests/test_mobile.py` require Python Playwright and Chrome. See [Build and verify firmware](tools/README.en.md).

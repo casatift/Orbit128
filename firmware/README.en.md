@@ -1,4 +1,12 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.73
+# Orbit Lite Single-Outlet Card Dealer 2.1.76
+
+**Web unlock**  Tap Unlock and check the park angle shown on the page. Keep hands and objects clear, then tap Unlock and park. If prompted, release S3 and check its wiring. Dismissing the prompt leaves the servo off. Locking also requires on-page confirmation before the board restarts.
+
+**Hotspot setup**  Join the Orbit Lite hotspot. In the page that opens, go to Device and tap the network name to scan for 2.4 GHz Wi-Fi. Select a network, enter the password, save and check the network name before tapping Restart and connect. The board will disconnect and restart. If the page does not open, visit http://192.168.4.1/ in your phone browser. You can also connect to or forget saved networks while idle. Confirm each action on the page.
+
+**Presets**  Tap the preset name on Deal or Save preset in Tuning. The board stores up to eight presets, each with player count, cards per player, seat 1 extras, deal mode, seat angles and all S1 and M2 settings, including feed segments and voltage compensation. Check compensation after charging. Device options stay separate.
+
+Save changes the current settings. To replace a named preset, choose Update current preset and confirm. Switching while idle saves the full configuration without unlocking or moving the machine. Manage lets you copy, rename or delete presets. Deleting keeps the current settings. Preset files live outside the two firmware slots and survive OTA.
 
 **S1 drive** · On Device, lock the idle machine and save any pending edits. Leave the switch off for a 180° positional servo with 40/20 gears (default). Turn it on only for a 270° positional servo with 36/24 gears. Confirming saves the choice, clears the last angle estimate and leaves S1 off. Changing hardware requires power off. Check the servo direction and travel with the drive gear removed before engaging the gears. Older builds support only the 180° drive.
 
@@ -13,6 +21,10 @@ The 270° option assumes 500–2500 µs at 50 Hz and the same direction. It is s
 **Reorder feed times** with two or more segments. Drag a six-dot handle up or down, or focus it and press an arrow key (up or down). The time moves into the target row and intervening times shift by one row. Start cards, full reverse and ramp settings stay put. Check the chart and select Save.
 
 **Drag a point** horizontally to change its starting card or vertically to adjust its feed time. The table updates as you drag. The first point stays at card 1 and points cannot cross. Drag elsewhere on the chart to inspect times. Select Save to write changes to the board.
+
+**Voltage compensation** · Under Tuning → M2 roller, set compensation to 0% and calibrate with a fully charged battery. If feeding slows or fails, raise the value in 1% steps up to 30%. Test feed uses the current input. Save after testing. The setting persists across restarts and player counts. After recharging, return to 0% and save.
+
+This is a manual timing adjustment. Each M2 feed and reverse pulse is extended once and rounded to the nearest millisecond, including first and final boosts, round-end and full reverse, shuffle and tests. At 10%, 330 ms becomes 363 ms and 115 ms becomes 127 ms. The chart shows base times with an arrow to the adjusted time. Lead uses the adjusted feed time. The original curve, speeds, brake delays and pauses stay unchanged. Timing examples below assume 0% compensation.
 
 **Feed time** starts with a single segment at card 1. Upgrading keeps your base feed time and removes the old percentage-based reduction and automatic reverse. Under Tuning → M2 roller, add up to 32 segments in any order. Enter an unused start card, such as 22 between 2 and 44. The row moves into place automatically. Press Enter or tap the time field to enter milliseconds. Check both options before saving. You can insert a segment even if the final card is already listed. Times are whole milliseconds starting at 20 ms. The chart shows base time before final card boost. Drag it to inspect individual cards.
 
@@ -104,6 +116,7 @@ The HS3 gearbox uses a Bambu Lab LA024 motor and the LA016 single-output gear se
 | Control | Default | Range |
 |---|---:|---|
 | Feed speed | 100% | 1–100% |
+| Voltage compensation | 0% | 0–30% in 1% steps |
 | Feed time | 255 ms | At least 20 ms |
 | Feed lead | 100% | 0–200%, whole numbers |
 | Reverse speed | 100% | 1–100% |

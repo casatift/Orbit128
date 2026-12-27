@@ -6,7 +6,7 @@
 
 ## 本地构建
 
-在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020162` 代表 2.1.62。
+在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020176` 代表 2.1.76。
 
 ```sh
 node build.mjs
@@ -19,11 +19,15 @@ python tests/test_ota.py
 
 ## 模拟检查
 
-以下测试无需连接主板，覆盖首次启动、按钮与休眠、两种舵机映射、1 至 6 人发牌、速度换算和预设迁移。最后一项为可选浏览器测试，需 Chrome 和 Playwright。
+以下测试无需连接主板，覆盖首次启动、按钮与休眠、两种舵机映射、1 至 6 人发牌、速度换算和预设迁移。最后两项为可选浏览器测试，需 Chrome 和 Playwright。
 
 ```sh
 python tests/test_defaults.py
 python tests/test_drive.py
 python tests/test_players.py
+python tests/test_voltage.py
+python tests/test_presets.py
+python tests/test_portal.py
 python tests/test_language.py
+python tests/test_mobile.py
 ```

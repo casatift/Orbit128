@@ -6,7 +6,7 @@ Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factor
 
 ## Local build
 
-Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020162` means 2.1.62.
+Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020176` means 2.1.76.
 
 ```sh
 node build.mjs
@@ -19,11 +19,15 @@ To build only the application update, run `python firmware/pack_update.py ../cus
 
 ## Simulation checks
 
-Run the following tests without a board. They exercise first boot, button and sleep settings, both servo mappings, one to six players, speed scaling and profile migration. The optional browser test needs Chrome and Playwright.
+Run the following tests without a board. They exercise first boot, button and sleep settings, both servo mappings, one to six players, speed scaling and profile migration. The two optional browser tests need Chrome and Playwright.
 
 ```sh
 python tests/test_defaults.py
 python tests/test_drive.py
 python tests/test_players.py
+python tests/test_voltage.py
+python tests/test_presets.py
+python tests/test_portal.py
 python tests/test_language.py
+python tests/test_mobile.py
 ```

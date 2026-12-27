@@ -88,10 +88,10 @@ async def read_request(reader, host, portal=False):
     return data
 
 
-def header(code, mime, size):
-    return ('HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\nContent-Length: %d\r\n'
+def header(code, mime, size, zipped=False):
+    return ('HTTP/1.1 %s\r\nContent-Type: %s; charset=utf-8\r\n%sContent-Length: %d\r\n'
             'Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nConnection: close\r\n\r\n'
-            % (code,mime,size)).encode()
+            % (code,mime,'Content-Encoding: gzip\r\n' if zipped else '',size)).encode()
 
 
 def scan_wifi(saved=None):
@@ -223,15 +223,16 @@ class Web:
             if msg is None:
                 self.app.idle_at = self.clock()
                 size = os.stat(loader.folder+'index.html')[6]
-                writer.write(header('200 OK','text/html',size))
                 with open(loader.folder+'index.html','rb') as f:
+                    part = f.read(1024)
+                    writer.write(header('200 OK','text/html',size,part.startswith(b'\x1f\x8b\x08')))
                     while True:
-                        part = f.read(1024)
                         if not part:
                             return
                         writer.write(part)
                         await writer.drain()
                         await asyncio.sleep(0)
+                        part = f.read(1024)
             update = type(msg) is tuple
             if update:
                 if self.app.updating or self.app.live or self.app.dealer.state!='idle':
@@ -279,6 +280,12 @@ class Web:
                     result['diag']['busy']=self.rejected
                     result['diag']['timeouts']=self.timeouts
                     result['diag']['lowmem']=self.lowmem
+                    if op=='sync' and hasattr(os, 'statvfs'):
+                        try:
+                            fs = os.statvfs(loader.ROOT)
+                            result['diag']['free_bytes'] = fs[1]*fs[4]
+                        except OSError:
+                            pass
                 result['build']=self.build
             code = '200 OK'
         except (ValueError,TypeError,KeyError,IndexError,OverflowError) as exc:

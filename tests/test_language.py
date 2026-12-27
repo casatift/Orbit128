@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 build=int((root/'firmware/build.txt').read_text())
 version=f'v{build//10000}.{build//100%100}.{build%100}'
 cfg = dict(SPEED=-100, FEED_MS=390, BACK_SPEED=100, BACK_MS=70, LEAD_PCT=50,
-           FIRST_FEED=1, FINAL_FEED=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
+           FIRST_FEED=1, FINAL_FEED=0, VOLT_PCT=0, BRAKE_MS=60, SEQ_OFFSET=0, RETURN_DELAY_MS=0,
            CURVE=[], HOLD_MS=150, ROUND_BACK=0,
            PARK=15, TURN_DPS=90, RETURN_DPS=150, ACCEL_MS=200, DECEL_MS=200,
            SETTLE_MS=100, SEATS=[15,60,105,150], EXTRA_FIRST=3, CARDS_EACH=13, DEAL_MODE=0)
@@ -95,8 +95,8 @@ def check(browser, site, languages, expected, width):
                 assert max(b['y']+b['height'], d['y']+d['height']) <= power['y']
                 assert b['y'] < d['y'] if width < 768 else b['x'] < d['x']
                 page.locator('#known .forget').first.click()
-                assert 'Forget' in page.inner_text('#forgetName')
-                page.click('#cancelForget')
+                assert 'Forget' in page.inner_text('#psHead')
+                page.click('.panel .manage')
                 page.click('#ecoMin + button')
                 assert page.input_value('#ecoMin')=='1'
                 page.fill('#ecoMin','3')
@@ -104,10 +104,26 @@ def check(browser, site, languages, expected, width):
                     page.fill('#sleepMin',value)
                     assert page.is_disabled('#savePower')
                 page.fill('#sleepMin','127')
-                page.once('dialog',lambda d:d.accept())
                 page.click('#savePower')
+                page.click('#acceptAction')
                 page.wait_for_function('s.power[1]===127')
             if tab=='tune':
+                assert 'Calibrate with a fully charged battery.' in page.inner_text('#curve')
+                assert page.input_value('#VOLT_PCT')=='0'
+                for value in ('', '-1', '1.5', '31'):
+                    page.fill('#VOLT_PCT',value)
+                    assert not page.evaluate("config('probe') || config('save')")
+                page.fill('#VOLT_PCT','10')
+                assert page.input_value('#rVOLT_PCT')=='10'
+                assert page.evaluate("config('probe').VOLT_PCT")==10
+                assert page.evaluate("config('save').FEED_MS")==390
+                assert page.inner_text('#readMs')=='390 → 429 ms'
+                assert 'Test feed 429 ms, reverse 77 ms' in page.inner_text('#voltInfo')
+                assert 'feed 165 ms, reverse 110 ms, then wait 100 ms' in page.inner_text('#preInfo')
+                page.press('#rVOLT_PCT','End')
+                assert page.evaluate("config('save').VOLT_PCT")==30
+                page.press('#rVOLT_PCT','Home')
+                assert page.inner_text('#readMs')=='390 ms'
                 switch=page.locator('#ROUND_BACK')
                 assert not switch.is_checked() and page.evaluate("config('save').ROUND_BACK")==0
                 switch.check()
@@ -133,6 +149,8 @@ def check(browser, site, languages, expected, width):
                 switch.uncheck()
                 assert 'Reverse 70 ms × 2' in page.inner_text('#finalInfo')
                 lang.select_option('zh')
+                assert '请在满电情况下进行调校' in page.inner_text('#curve')
+                assert '电压补偿' in page.inner_text('#motor')
                 assert '首牌增强模式' in page.inner_text('#firstRow')
                 assert '末尾加强送牌' in page.inner_text('#finalRow')
                 assert '送 780 ms × 3' in page.inner_text('#finalInfo') and '最后不退' in page.inner_text('#finalInfo')
@@ -159,12 +177,12 @@ def check(browser, site, languages, expected, width):
                 page.click('#net0')
                 assert page.input_value('#ssid')=='Test-Network'
                 page.fill('#pwd','local-test')
-                page.once('dialog',lambda d:d.accept())
                 page.click('#wifi')
+                page.click('#acceptAction')
             else:
                 page.click('#known .forget' if mode=='forget' else '#known button:not(.forget)')
-                assert 'lock' not in page.inner_text('#forgetInfo').lower()
-                page.click('#confirmForget')
+                assert 'lock' not in page.inner_text('#questionText').lower()
+                page.click('#acceptAction')
             page.wait_for_selector('#reboot')
             assert requests[-1]==mode
         page.reload()

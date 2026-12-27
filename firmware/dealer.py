@@ -82,6 +82,8 @@ def validate(c):
         raise ValueError('settings')
     if type(c.EXTRA_FIRST) is not int or not 0 <= c.EXTRA_FIRST <= 54:
         raise ValueError('extra')
+    if type(c.VOLT_PCT) is not int or not 0 <= c.VOLT_PCT <= 30:
+        raise ValueError('settings')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
         raise ValueError('lead')
     if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
@@ -149,6 +151,10 @@ class Dealer:
         self.home_steps = home_angles(start, self.cfg.PARK)
         self.wait('park', now, 500)
 
+    def compensated(self, ms):
+        # Scale the original motor pulse once, never a pause or a resumed remainder.
+        return (ms * (100 + self.cfg.VOLT_PCT) + 50) // 100
+
     def base_feed(self, index):
         c = self.cfg
         if not c.CURVE or self.probe is not None:
@@ -186,7 +192,7 @@ class Dealer:
             return
         if not self.fixed_test and self.target > 1:
             index = self.count + (1 if next_card else 0)
-            self.lead_ms = self.base_feed(index) * c.LEAD_PCT // 100
+            self.lead_ms = self.compensated(self.base_feed(index)) * c.LEAD_PCT // 100
         rate = (c.return_dps if wrap else c.turn_dps) / 1000.0
         up, down = c.accel_ms, c.decel_ms
         normal = c.turn_dps / 1000.0
@@ -306,7 +312,7 @@ class Dealer:
         elif action in ('start', 'resume'):
             if action == 'start':
                 self.deal = deal
-                self.prime = ('prefeed', PRIME_MS[0]) if deal and self.cfg.FIRST_FEED else None
+                self.prime = ('prefeed', self.compensated(PRIME_MS[0])) if deal and self.cfg.FIRST_FEED else None
                 self.break_ms = 0
                 self.count = 0
                 self.order = seat_order(self.cfg.SEATS, self.cfg.CARDS_EACH, self.cfg.DEAL_MODE)
@@ -370,6 +376,8 @@ class Dealer:
                 self.reverse_ms = 0
         elif self.deal and self.probe is None and self.count + 1 == self.target:
             self.reverse_ms = 0
+        forward = self.compensated(forward)
+        self.reverse_ms = self.compensated(self.reverse_ms)
         self.feed_elapsed = 0
         self.io.drive(1, self.cfg.SPEED)
         self.wait('feed', now, forward)
@@ -404,7 +412,7 @@ class Dealer:
             if self.diff(now,self.since) >= self.delay:
                 io.brake()
                 if p == 'prefeed':
-                    self.prime_step('preback', now, PRIME_MS[1])
+                    self.prime_step('preback', now, self.compensated(PRIME_MS[1]))
                 else:
                     self.wait('pregap', now, PRIME_MS[2])
             return
