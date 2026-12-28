@@ -10,7 +10,7 @@ Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to dea
 
 ## H42 build
 
-Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller with six silicone rings, an open deck, a revised arched gate and an upright PC003 battery. The STEP files, illustrated assembly guide and BOM are in the model package.
+Read the [print and assembly guide](H42.en.md) before choosing a drive and wall pair. The current build uses a one-piece triple roller, an open deck, a revised arched gate and an upright PC003 battery. The **OD 24 × 2.5 mm** silicone O-rings are available in the Bambu Lab Maker’s Beginner Kit **B-ZC002**. Fit two rings per wheel. If you have five, fit one on the center wheel and two on each outer wheel. The STEP files, illustrated assembly guide and BOM are in the model package.
 
 ## Version 2.1.78
 
