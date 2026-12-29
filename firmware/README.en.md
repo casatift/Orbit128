@@ -1,4 +1,4 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.78
+# Orbit Lite Single-Outlet Card Dealer 2.1.79
 
 **Web unlock**  Tap Unlock and check the park angle shown on the page. Keep hands and objects clear, then tap Unlock and park. If prompted, release S3 and check its wiring. Dismissing the prompt leaves the servo off. Locking also requires on-page confirmation before the board restarts.
 
@@ -32,7 +32,7 @@ This is a manual timing adjustment. Each M2 feed and reverse pulse is extended o
 
 **First card boost** is on by default under Tuning → M2. Once the table has aimed, M2 feeds for 150 ms, reverses for 100 ms and stops for 100 ms. Card 1 then uses its usual segment time. This runs once per regular deal before any extras, even when normal reverse time is zero. Pausing preserves the remaining step time. Turn it off and save to start directly. Shuffling and tests skip the sequence.
 
-**Round-end reverse +50%** · In Tuning → M2 roller, enable the switch under Reverse time and save. Scheduled reverses at the end of each round use 1.5 times the base reverse duration, rounded to the nearest millisecond. For example, 95 ms becomes 143 ms. Full reverse takes priority if both apply. Zero reverse time stays off. Sequential, Zigzag and Spread count one card per player per round. Seat 1 extras, shuffle and tests are excluded. The switch defaults to off.
+**Round-end reverse +50%** · In Tuning → M2 roller, enable the switch under Reverse time and save. Scheduled reverses at the end of each round use 1.5 times the base reverse duration, rounded to the nearest millisecond. For example, 95 ms becomes 143 ms. Full reverse takes priority if both apply. Zero reverse time stays off. Sequential, Zigzag and Spread count one card per player per round. By seat counts each complete hand as one round. Seat 1 extras, shuffle and tests are excluded. The switch defaults to off.
 
 **Full reverse** doubles the reverse duration once on the preceding card. For example, selecting it at card 34 means the reverse after card 33 takes 180 ms when the base is 90 ms. With reverse time set to zero, no reverse occurs. Save your changes.
 
@@ -87,6 +87,7 @@ The saved mode survives restarts. Unfinished games do not resume after a restart
 
 | Mode | Order |
 |---|---|
+| By seat | Finish each hand before moving on. Three players with two cards each get `1 1 / 2 2 / 3 3`. Feed segments follow the overall card count. Round-end reverse +50% applies at the end of each hand. The final stroke has no reverse. |
 | Sequential | Each round starts at seat 1 and ends at the last seat. |
 | Zigzag | Reverse direction each round. Four players with three cards each get `1 2 3 4 / 4 3 2 1 / 1 2 3 4`. Both cards at a turnaround have separate feed and reverse cycles. The last round ends with a return to park. |
 | Spread | Randomize the first round, then give each player one card per round while separating neighboring cards across rounds. Resume keeps the same plan. |
@@ -149,7 +150,7 @@ Above 100%, cards can leave the roller before arrival. At 200% and 280 ms, the l
 
 **Seat 1 return offset** applies in multiplayer Sequential games when Return speed exceeds Max speed. The setting uses S1 degrees from −10° to +10° in 0.5° steps, defaults to 0°, and persists after power loss. The opening uses half the offset and waits for the move and settling delay to finish before feeding. Extras and seat 1 in the first round share this angle. Later returns use the full offset. With park at 15° and offset at −10°, the opening targets 10°, later returns target 5°, and the final park remains 15°. Other modes and tests are unaffected. The target must stay within 0° to 180° and cannot reach or cross another seat.
 
-For example, with a normal speed of 90°/s, return at 180°/s and deceleration at 400 ms, a long enough trip takes 200 ms to slow from 180°/s to 90°/s and 400 ms more to stop. Final parking, Zigzag, Spread and single-seat tests use normal speed.
+For example, with a normal speed of 90°/s, return at 180°/s and deceleration at 400 ms, a long enough trip takes 200 ms to slow from 180°/s to 90°/s and 400 ms more to stop. Final parking, Zigzag, Spread, By seat and single-seat tests use normal speed.
 
 ## Device and Wi-Fi
 

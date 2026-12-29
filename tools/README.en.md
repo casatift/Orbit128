@@ -6,7 +6,7 @@ Start with the [USB installer](https://casatift.github.io/Orbit128/) on a factor
 
 ## Local build
 
-Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020178` means 2.1.78.
+Run these commands from the repository root. The version comes from `firmware/build.txt`. For example, `020179` means 2.1.79.
 
 ```sh
 node build.mjs
@@ -27,6 +27,7 @@ Run the following tests without a board. They exercise first boot, button and sl
 python tests/test_defaults.py
 python tests/test_drive.py
 python tests/test_players.py
+python tests/test_by_seat.py
 python tests/test_voltage.py
 python tests/test_presets.py
 python tests/test_portal.py

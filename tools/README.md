@@ -6,7 +6,7 @@
 
 ## 本地构建
 
-在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020178` 代表 2.1.78。
+在仓库根目录运行以下命令。版本号取自 `firmware/build.txt`，例如 `020179` 代表 2.1.79。
 
 ```sh
 node build.mjs
@@ -27,6 +27,7 @@ python tests/test_portal.py
 python tests/test_defaults.py
 python tests/test_drive.py
 python tests/test_players.py
+python tests/test_by_seat.py
 python tests/test_voltage.py
 python tests/test_presets.py
 python tests/test_portal.py

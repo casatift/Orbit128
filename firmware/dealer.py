@@ -23,7 +23,7 @@ def home_angles(start, park):
         yield park if i == total else start + (park-start)*weight/(full*ramp)
 
 
-SEQUENTIAL, RETURN, SPREAD = 0, 2, 3
+SEQUENTIAL, RETURN, SPREAD, BY_SEAT = 0, 2, 3, 4
 
 
 def randbelow(size):
@@ -62,6 +62,11 @@ def seat_order(seats, cards=1, mode=SEQUENTIAL):
         return tuple(range(n))
     if mode == RETURN:
         return tuple(range(n)) + tuple(range(n-1, -1, -1))
+    if mode == BY_SEAT:
+        plan = bytearray(n * cards)
+        for i in range(len(plan)):
+            plan[i] = i // cards
+        return plan
     if mode == SPREAD:
         return spread_order(n, cards)
     raise ValueError('mode')
@@ -86,7 +91,7 @@ def validate(c):
         raise ValueError('settings')
     if type(c.LEAD_PCT) is not int or not 0 <= c.LEAD_PCT <= 200:
         raise ValueError('lead')
-    if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD):
+    if c.DEAL_MODE not in (SEQUENTIAL, RETURN, SPREAD, BY_SEAT):
         raise ValueError('mode')
     delta = c.SEQ_OFFSET
     if type(delta) not in (int, float) or not -10 <= delta <= 10 or int(delta*2) != delta*2:
@@ -356,11 +361,12 @@ class Dealer:
     def feed(self, now):
         c = self.cfg
         forward, self.reverse_ms = self.base_feed(self.count), c.BACK_MS
-        # One round gives each player one card. Extras precede the first round.
+        # By seat, boost the end of each hand. Extras never count toward a boundary.
         # Shuffle and single-seat tests disable ROUND_BACK in their temporary profiles.
         if self.probe is None and c.ROUND_BACK:
             dealt = self.count + 1 - c.EXTRA_FIRST
-            if dealt > 0 and dealt % len(c.SEATS) == 0:
+            interval = c.CARDS_EACH if c.DEAL_MODE == BY_SEAT else len(c.SEATS)
+            if dealt > 0 and dealt % interval == 0:
                 self.reverse_ms = (3 * c.BACK_MS + 1) // 2
         # A full reverse before a marked segment overrides the round boost.
         if self.probe is None and c.BACK_MS and self.count+1 < self.target:
