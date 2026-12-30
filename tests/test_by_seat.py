@@ -30,6 +30,8 @@ def check(n, cards, extra=0, lead=100, action=None, op='start', **kw):
             status=command('status',t)
             assert status['seat']==order[d.count]
             assert d.goal==d.cfg.SEATS[order[d.count]]
+            if op=='shuffle':
+                assert d.goal==(15,45)[d.count%2]
             if d.count and order[d.count]==order[d.count-1]:
                 assert not d.moving
             sent.append((d.count,status['seat'],d.delay,d.reverse_ms))
@@ -63,6 +65,7 @@ if __name__=='__main__':
     check(6,54,extra=54)
     check(4,27,action='stop')
     check(4,27,extra=3,op='shuffle')
+    check(4,27,op='shuffle')
     check(4,27,extra=3,op='batch')
     data=check(4,27,action='pause')
     assert [i+1 for i,_,_,b in data if b==150]==[27,54,81] and data[-1][-1]==0

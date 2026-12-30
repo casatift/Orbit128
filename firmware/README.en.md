@@ -1,4 +1,4 @@
-# Orbit Lite Single-Outlet Card Dealer 2.1.79
+# Orbit Lite Single-Outlet Card Dealer 2.1.80
 
 **Web unlock**  Tap Unlock and check the park angle shown on the page. Keep hands and objects clear, then tap Unlock and park. If prompted, release S3 and check its wiring. Dismissing the prompt leaves the servo off. Locking also requires on-page confirmation before the board restarts.
 
@@ -106,7 +106,7 @@ Unlock, then click **Shuffle** on **Deal**, or double-press the enabled S3 butto
 
 Total cards equal players × cards each + extras. The first card goes to pile 1. The machine then alternates strictly, so pile 1 gets the odd card. There is no separate extras phase or 3-second delay. This is deterministic splitting. Combine the piles manually. The machine parks after completion.
 
-Pile 1 is at park. Pile 2 is 90° away, requiring 45° more on S1. With a 15° park angle the commands are 15° and 60°. Park angles above 130° prevent Shuffle. Saved seats stay unchanged. Shuffle uses normal turn speed and the saved feed lead. At 0% it waits for arrival and settling. Other values allow earlier feeding subject to the minimum interval after reverse.
+Pile 1 is at park. Pile 2 is 60° away, requiring 30° more on the S1 tuning scale. With a 15° park angle the commands are 15° and 45°. Park angles above 145° prevent Shuffle. Saved seats stay unchanged. Shuffle uses normal turn speed and the saved feed lead. At 0% it waits for arrival and settling. Other values allow earlier feeding subject to the minimum interval after reverse.
 
 ## Single-seat test
 

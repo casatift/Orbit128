@@ -3,7 +3,7 @@ from pathlib import Path
 import sys,types,importlib.util
 root=Path(__file__).resolve().parents[1]/'firmware'
 sys.path.insert(0,str(root))
-from control import Control,DryBoard
+from control import Control,DryBoard,pile_angles
 from profiles import Storage,values
 from dealer import SEQUENTIAL, RETURN, SPREAD
 
@@ -69,6 +69,9 @@ def reject(f):
     raise AssertionError('expected rejection')
 
 def verify():
+    assert pile_angles(5)==(5,35) and pile_angles(15)==(15,45)
+    assert pile_angles(145)==(145,175)
+    assert pile_angles(4.5) is None and pile_angles(145.5) is None
     a,b=run(0),run(150)
     print('108 cards incl. parking, 0/150 ms',a,b,'additional ms',b-a)
     assert b-a==4050
@@ -127,6 +130,10 @@ def verify():
             if deg==180:assert pwm==round(500000+2000000*angle/180)
             rotation=((pwm-500000)*deg/2000000-deg/2)*(2 if deg==180 else 1.5)
             assert abs(rotation-2*(angle-90))<0.001
+        for park in (5,15,130.5,145):
+            a,b=pile_angles(park)
+            delta=(board.pulse(b,deg)-board.pulse(a,deg))*deg/2000000
+            assert abs(delta*(2 if deg==180 else 1.5)-60)<.001
         app.hw.standby(False,120)
         assert app.hw.s1.value==board.pulse(120,deg)
         app.live=False

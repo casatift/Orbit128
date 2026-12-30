@@ -45,7 +45,7 @@ def check(browser, site, languages, expected, width):
             assert args['cycle'] and args['standby']==3 and args['sleep']==127
             status['power']=[3,127]
         data=dict(build=build,state='idle',phase='idle',locked=True,rig='six',rev=1,
-                  total=55,ip='192.0.2.1',done=0,tallies=[0]*4,piles=[15,60])
+                  total=55,ip='192.0.2.1',done=0,tallies=[0]*4,piles=[15,45])
         if op=='sync':
             data.update(cfg=cfg,presets={},network=dict(ssid='Demo',mode='sta',
                         saved=['Demo','Lab'],boot_park=15,home='sent'))
@@ -189,10 +189,10 @@ def check(browser, site, languages, expected, width):
         page.wait_for_selector('#places input',state='attached')
         status.update(state='running',live=True,locked=False,phase='feed',shuffle=True,seat=1,
                       tallies=[1,1],done=2,turning=True)
-        page.get_by_text('Shuffle · Pile 2 at 90°',exact=True).wait_for()
+        page.get_by_text('Shuffle · Pile 2 at 60°',exact=True).wait_for()
         assert page.inner_text('#start').strip()=='Pause'
         lang.select_option('zh')
-        assert '洗牌' in page.inner_text('#now')
+        assert '洗牌 · 2 号位 60°' in page.inner_text('#now')
         lang.select_option('en')
         status.update(pending=True,stopping=True)
         page.get_by_text('Stopping after card',exact=True).wait_for()

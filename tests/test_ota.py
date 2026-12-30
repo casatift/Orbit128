@@ -51,8 +51,8 @@ async def test():
         assert files['index.html']==(root/'firmware/index.html').read_bytes()
         return files
     assert unpack(latest)==unpack(package(build))
-    await attempt(package(build),20178,current,48)
-    previous={int(code):package(code) for code in ('020178','020177','020176','020175','020174','020173','020172','020171','020170','020169','020168','020167','020166','020165','020164','020163','020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130')}
+    await attempt(package(build),20179,current,48)
+    previous={int(code):package(code) for code in ('020179','020178','020177','020176','020175','020174','020173','020172','020171','020170','020169','020168','020167','020166','020165','020164','020163','020162','020161','020160','020159','020154','020150','020142','020136','020135','020132','020131','020130')}
     for split in (0,18,48,320):
         await attempt(latest,current,current,split)
         for old,data in previous.items():

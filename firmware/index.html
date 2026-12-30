@@ -956,7 +956,7 @@ function render(){
  const hint={0:t('每轮从 1 号位开始','Every round starts at seat 1'),2:t('往返轮发 · 换向时同座连发','Reverse each round · Deal twice at each end'),3:t('分散相邻牌 · 每轮每人一张','Separate nearby cards · One per player per round'),4:t('按座位逐人发完','Deal one complete hand at a time')}[pattern()]
  $('now').textContent=s.probe!=null?t('M2 试送','M2 test feed'):s.trial?t('S1 试转','S1 test turn'):s.batch_seat!=null&&!dirty?seatName(s.batch_seat+1)+' · '+(idle?t('连发完成','Batch complete'):s.phase==='park'?t('回停车位','Parking'):s.state==='paused'?t('连发暂停','Batch paused'):t('连续出牌','Batch')):s.turning?(s.seat==null?t('回停车位','Parking'):t('转向 ','Turning to ')+seatName((s.seat+1))):s.seat!=null?t('当前 ','Now at ')+seatName((s.seat+1)):dirty?t('设置待保存','Save your changes'):s.single?t('单张测试结束','Single-card test complete'):total&&total===done?t('本局完成','Deal complete'):hint
  if(s.shuffle&&!dirty&&!s.trial&&s.probe==null){
-  $('now').textContent=idle?t('洗牌完成','Shuffle complete'):s.phase==='park'?t('洗牌 · 回停车位','Shuffle · Parking'):s.state==='paused'?t('洗牌已暂停','Shuffle paused'):t('洗牌 · ','Shuffle · ')+(s.seat===0?t('1 号位 0°','Pile 1 at 0°'):t('2 号位 90°','Pile 2 at 90°'))
+  $('now').textContent=idle?t('洗牌完成','Shuffle complete'):s.phase==='park'?t('洗牌 · 回停车位','Shuffle · Parking'):s.state==='paused'?t('洗牌已暂停','Shuffle paused'):t('洗牌 · ','Shuffle · ')+(s.seat===0?t('1 号位 0°','Pile 1 at 0°'):t('2 号位 60°','Pile 2 at 60°'))
  }else if(s.break_ms){
   $('now').textContent=t('首位加发完成 · ','Extras dealt · ')+(s.state==='paused'?t('已暂停','Paused'):Math.ceil(s.break_ms/1000)+t(' 秒后正式发牌',' s until dealing begins'))
  }else if(!s.single&&!idle&&!s.trial&&s.probe==null&&s.done<Number($('extra').value)){
@@ -969,7 +969,7 @@ function render(){
   row.dataset.stamp=stamp
   row.replaceChildren(...counts.map((v,i)=>{
    const el=document.createElement('span'),b=document.createElement('b')
-   b.textContent=v+t(' 张',v===1?' card':' cards');el.append(s.shuffle?[t('1 号位 0°','Pile 1 at 0°'),t('2 号位 90°','Pile 2 at 90°')][i]:seatName((i+1)),b);return el
+   b.textContent=v+t(' 张',v===1?' card':' cards');el.append(s.shuffle?[t('1 号位 0°','Pile 1 at 0°'),t('2 号位 60°','Pile 2 at 60°')][i]:seatName((i+1)),b);return el
   }))
  }
  $('useButton').checked=!!s.button_enabled
@@ -1081,7 +1081,7 @@ const errors={
  get center(){return t('请先回停车位','Return to park first.')},
  get timeout(){return t('连接超时，请检查设备','Connection timed out. Check the device.')},
  get request(){return t('请求无效','Invalid request.')},
- get piles(){return t('洗牌需要向前转 90°，请将停车角设在 5° 至 130°','Shuffle needs a 90° turn. Set the park angle to 5°–130°.')},
+ get piles(){return t('洗牌需要向前转 60°，请将停车角设在 5° 至 145°','Shuffle needs a 60° turn. Set the park angle to 5°–145°.')},
  get full(){return t('已保存 10 个网络，请先忘记一个网络','Ten networks saved. Forget one first.')}
 }
 function askNetwork(mode,ssid,password){

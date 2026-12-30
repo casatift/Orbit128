@@ -5,8 +5,8 @@ from deal_button import DealButton
 DOUBLE_MS = 350
 
 def pile_angles(park):
-    # A 45 degree S1 step moves the table 90 degrees.
-    angles = (park, park + 45)
+    # A 30 degree step on the 180-degree scale turns either table by 60 degrees.
+    angles = (park, park + 30)
     return angles if all(5 <= angle <= 175 for angle in angles) else None
 
 
