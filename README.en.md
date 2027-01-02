@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · **English**
 
+**3D models and print profiles** · [MakerWorld Global](https://makerworld.com/zh/models/3970541-orbit-lite-card-dealer#profileId-4631248) · [MakerWorld China](https://makerworld.com.cn/zh/models/3599546-orbit-litefa-pai-ji#profileId-4306774)
+
 **[USB installer](https://casatift.github.io/Orbit128/)** · [Download 2.1.80 OTA](docs/OrbitLite-v2.1.80.dealer) · [Controls and tuning](firmware/README.en.md)
 
 Orbit Lite uses a CyberBrick RC board and the HS3 single-outlet mechanism to deal cards to 1–6 seats. Use a phone browser to choose Sequential, Zigzag, Spread or By seat. The software is available under the [MIT license](LICENSE) without registration. Print files are distributed separately through MakerWorld.

@@ -2,6 +2,8 @@
 
 **简体中文** · [English](README.en.md)
 
+**模型与打印配置**　·　[MakerWorld 中国站](https://makerworld.com.cn/zh/models/3599546-orbit-litefa-pai-ji#profileId-4306774)　·　[MakerWorld 国际站](https://makerworld.com/zh/models/3970541-orbit-lite-card-dealer#profileId-4631248)
+
 **[打开 USB 刷机页](https://casatift.github.io/Orbit128/)**　·　[下载 2.1.80 OTA](docs/OrbitLite-v2.1.80.dealer)　·　[控制与调校](firmware/README.md)
 
 适用于 HS3 单向发牌机构和 CyberBrick RC 主板。支持顺序、往返、分散和连续发牌，1 至 6 个座位，手机浏览器控制。软件采用 [MIT 许可](LICENSE)，无需注册或申请授权。打印模型由作者在 MakerWorld 单独发布。
